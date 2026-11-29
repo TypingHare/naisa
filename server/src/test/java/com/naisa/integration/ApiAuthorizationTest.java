@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import com.naisa.model.entity.Client;
 import com.naisa.repository.ClientRepository;
 import com.naisa.util.Route;
+import com.naisa.integration.constant.Routes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

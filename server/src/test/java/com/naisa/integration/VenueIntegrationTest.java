@@ -37,7 +37,7 @@ class VenueIntegrationTest extends IntegrationTest {
         // The test database seeds venues in New York City.
         final String path = "/v1/venues?coordinates[0].latitude=0&coordinates[0].longitude=0"
             + "&sportId=1&time=12:00&maxDistance=1&budget=100&date=" + tomorrow;
-        final MvcResponse<VenueSearchResultResponse[]> response = request(
+        final MvcResponse<VenueSearchResultResponse[]> response = sendRequest(
             new Route(HttpMethod.GET, path),
             VenueSearchResultResponse[].class
         );

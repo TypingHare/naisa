@@ -81,7 +81,7 @@ abstract class IntegrationTest {
      * @throws Exception if the request fails to execute or the response cannot be deserialized
      * @author James Chen
      */
-    protected <T> MvcResponse<T> request(final Route route, final Class<T> dataType)
+    protected <T> MvcResponse<T> sendRequest(final Route route, final Class<T> dataType)
         throws Exception {
         final MvcResult mvcResult = mvc.perform(
             MockMvcRequestBuilders.request(route.method(), route.path()).header(
