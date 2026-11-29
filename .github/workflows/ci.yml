@@ -36,6 +36,9 @@ jobs:
           cache: maven
           cache-dependency-path: server/pom.xml
 
+      - name: Linting
+        run: ./mvnw checkstyle:check && ./mvnw pmd:check -Dpmd.printFailingErrors=true
+
       - name: Configure CI database
         run: |
           cat > src/main/resources/database.properties <<'EOF'
@@ -55,11 +58,14 @@ jobs:
           umask 077
           printf '%s\n' 'localhost:5432:postgres:naisa:ci_password' > "$HOME/.pgpass"
 
-      - name: Build and test
-        run: ./mvnw --batch-mode verify
+      - name: Build
+        run: ./mvnw --batch-mode -DskipTests package
 
-      - name: Linting
-        run: ./mvnw checkstyle:check && ./mvnw pmd:check -Dpmd.printFailingErrors=true
+      - name: Run unit tests
+        run: make run-unit-tests
+
+      - name: Run integration tests
+        run: make run-integration-tests
 
       - name: Start Service
         run: ./mvnw spring-boot:start && ./mvnw spring-boot:stop
