@@ -1,4 +1,4 @@
-package com.naisa.integration;
+package com.naisa.integration.constant;
 
 import java.util.List;
 
@@ -11,7 +11,7 @@ import com.naisa.util.Route;
  *
  * @author James Chen
  */
-final class Routes {
+public final class Routes {
     /**
      * Lists every route the authorization test should exercise.
      *

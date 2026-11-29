@@ -431,16 +431,17 @@ Replace `MyClass.class` with the actual class name followed by `.class`.
 
 #### Unit Testing
 
-<!-- TODO: complete this -->
+For unit tests, use [Mockito][mockito] mocks to replace all the services and
+repositories.
 
 #### Integration Testing
 
 An integration test checks whether multiple components work together correctly.
 
-In this architecture, a test environment refers to an environment designed to
-thoroughly test the application using seed data. It can be activated by setting
-the Spring Boot active profile (`spring-boot.run.profiles`) to "test". The
-`run-test` command in the Makefile starts the application with the "test"
+In this architecture, a **test environment** refers to an environment designed
+to thoroughly test the application using seed data. It can be activated by
+setting the Spring Boot active profile (`spring-boot.run.profiles`) to "test".
+The `run-test` command in the Makefile starts the application with the "test"
 profile active.
 
 The `TestDatabaseConfiguration` configuration class changes the behavior of
@@ -471,12 +472,39 @@ final int randomNumber = faker.number().numberBetween(1, 101);
 final String randomAddress = faker.address().streetAddress();
 ```
 
-#### API Testing
+##### API Integration Testing
 
-For API tests, use [MockMvc][mock-mvc] to send simulated HTTP requests through
-Spring MVC and assert the responses without starting an HTTP server.
+Imagine you need to test the application by pretending to be a client trying to
+access it using cURL or Postman. It would take a lot of time to modify requests
+and examine responses. Therefore, we want to automate this process.
 
-<!-- TODO: complete this -->
+The integration test suites are located in the `com.naisa.integration` package
+(`src/test/java/com/naisa/integration`). The base class `IntegrationTest`
+provides some useful methods for its subclasses. Every class that extends
+`IntegrationTest` is an **integration test suite**.
+
+The following integration test suites should always be run first, in order:
+
+- `ClientIntegrationTest`: Tests API key issuance through the client endpoint.
+  It contains test cases for the `POST /v1/clients` endpoint.
+- `ApiAuthorizationTest`: Verifies API key authorization for protected
+  endpoints. It contains tests that check whether endpoints whose handlers
+  (controller methods) are annotated with `@AuthorizationRequired()` reject
+  invalid requests and accept valid requests.
+
+Now, let's discuss how the integration tests work. First, the
+`run-integration-tests` target in `server/Makefile` is used to run the
+integration tests. It defines `groups=integration` so that only classes
+annotated with `@Tag("integration")` are executed. Because `IntegrationTest` is
+annotated with `@Tag("integration")`, all of its subclasses are executed.
+
+The integration test suites are executed in ascending order based on the numbers
+specified in their `@Order()` annotations. Order numbers for classes other than
+`ClientIntegrationTest` and `ApiAuthorizationTest` should be greater than 100.
+
+Test engineers must register routes that require authorization in
+`com.naisa.integration.constant.Routes`. Refer to the class's Javadoc for
+further guidance.
 
 <!-- Below are links. -->
 
@@ -499,6 +527,5 @@ Spring MVC and assert the responses without starting an HTTP server.
     https://docs.spring.io/spring-boot/reference/features/logging.html
 [lombok]: https://projectlombok.org
 [flyway]: https://github.com/flyway/flyway
-[mock-mvc]:
-    https://www.geeksforgeeks.org/springboot/spring-boot-mockmvc-example/
+[mockito]: https://site.mockito.org
 [data-faker]: https://www.datafaker.net/documentation/usage/
