@@ -3,143 +3,247 @@
 This document explains, step by step, how to reproduce the server deployment on
 Google Cloud Platform (GCP).
 
-All group members have been given Owner access to the GCP project. To access the project, go
-to `https://console.cloud.google.com`. In the upper-left corner, select columbia.edu as
-the resource, and then in the **All** tab, select **Naisa** as the project. Our
-team mentor, Ankit, also has Viewer access to the project.
+Cloud Run runs the Spring Boot API and provides the base URL, and the PostgreSQL
+database runs in a VM instance. Cloud Build provides easy continuous integration
+of our API service after each merge to `main` in the repo.
 
-> [!WARNING]
-> Stop the VM when you are not using it to avoid wasting credits.
+Google Cloud commands should be run in **Cloud Shell** and can be accessed by
+clicking the terminal icon in the top right of the project's Google Cloud
+console. Run the PostgreSQL commands in the **VM's SSH** when the doc tells you
+to switch terminals.
 
-#### Setup from Scratch
+#### 1. Create the project and enable the APIs
 
-##### GCP VM Configuration
+In Google Cloud Console, open the project selector and click **New Project**.
+Enter a project name and a unique project ID, select an organization if
+applicable, and click **Create**. Select the new project and link a billing
+account under **Billing**.
 
-In the GCP project, open the Navigation Menu in the top left corner and select
-Compute Engine. Then, select Create instance. Choose a name and region for the
-instance. Our server uses us-east4 (Northern Virginia) with Any zone.
-
-For Machine type, we recommend at least an e2-medium instance, which has
-2 shared vCPUs, 1 core, and 4 GB of RAM.
-
-For OS and storage, we are using Ubuntu 24.04 LTS Minimal x86/64 with a 10 GB
-Balanced persistent disk.
-
-In Network settings, make sure External IPv4 Address is set to None.
-
-All other settings are left default.
-
-##### Configuring Internet Access
-
-Follow these steps to reproduce the Cloud NAT setup within the GCP console:
-
-1. Go to **Network Services** -> **Cloud NAT**
-2. Click "**Get Started**" or "**Create Cloud NAT gateway**"
-3. Configure:
-    - **gateway name:** naisa-nat
-    - **NAT type:** Public
-    - **Network:** default
-    - **Region:** us-east4 (Northern Virginia)
-4. Under "**Cloud Router**":
-    - **name:** naisa-router
-    - everything else left default
-5. Cloud NAT mapping:
-    - **source endpoint type:** VM instances, GKE nodes, Serverless
-    - **Source IP version:** IPv4 subnet ranges
-    - **IPv4 subnet ranges:** Custom, and then:
-    - **Subnets:** default
-    - **IP ranges:** Primary IP range
-6. Finally, select:
-    - **Cloud NAT IP addresses:** Automatic
-    - **Network Service Tier:** Standard
-    - Leave all other settings at their default values and create the gateway
-
-These Cloud NAT settings allow the VM to make outbound connections only.
-
-##### Connecting to the Server
-
-Once the above GCP setup steps are completed, run and connect to the server.
-Select **Compute Engine** and **VM instances** from the GCP dashboard. Then,
-connect via **SSH** in the **Connect** column.
-
-##### One-time Environment Setup Commands
-
-For reference, these commands were run on the VM to setup the environment.
+Next, open **Cloud Shell**. Replace `YOUR_PROJECT_ID` with your project's ID in
+the below commands. Keep the Cloud Shell tab open throughout the setup so the
+variables remain available.
 
 ```bash
-# Update apt
+PROJECT_ID='YOUR_PROJECT_ID'
+REGION='us-east4'
+ZONE='us-east4-c'
+NETWORK='naisa-vpc'
+DB_SUBNET='naisa-db'
+VM='naisa-server'
+VM_IP='10.150.0.10'
+RUN_CIDR='10.90.0.0/26'
+SERVICE='naisa-api'
+DEPLOYER="user:$(gcloud config get-value account)"
+RUNTIME_SA="naisa-run-runtime@$PROJECT_ID.iam.gserviceaccount.com"
+
+gcloud projects describe "$PROJECT_ID" --format='value(projectId)'
+```
+
+Confirm that the last command prints your new project ID before you enable
+services or create resources.
+
+```bash
+gcloud services enable compute.googleapis.com iam.googleapis.com \
+  iap.googleapis.com oslogin.googleapis.com logging.googleapis.com \
+  run.googleapis.com cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com secretmanager.googleapis.com \
+  --project="$PROJECT_ID"
+```
+
+Clone `main` into Cloud Shell to get the scripts for the network and PostgreSQL
+setup in steps 2 and 3. In step 5, configure Cloud Build to build the API from
+`main` on GitHub.
+
+```bash
+git clone --branch main https://github.com/TypingHare/naisa.git "$HOME/naisa"
+cd "$HOME/naisa"
+```
+
+#### 2. Create the private network and PostgreSQL VM
+
+Create a custom VPC, a subnet for the database VM, and a reserved internal IP.
+The example ranges for the VM and Cloud Run are separate. Cloud NAT gives the VM
+outbound access to download packages. IAP provides SSH to the private VM.
+
+```bash
+gcloud compute networks create "$NETWORK" \
+  --subnet-mode=custom --project="$PROJECT_ID"
+
+gcloud compute networks subnets create "$DB_SUBNET" \
+  --network="$NETWORK" --region="$REGION" --range=10.150.0.0/24 \
+  --project="$PROJECT_ID"
+
+gcloud compute addresses create naisa-db-ip \
+  --region="$REGION" --subnet="$DB_SUBNET" --addresses="$VM_IP" \
+  --project="$PROJECT_ID"
+
+gcloud compute routers create naisa-router \
+  --network="$NETWORK" --region="$REGION" --project="$PROJECT_ID"
+
+gcloud compute routers nats create naisa-nat \
+  --router=naisa-router --region="$REGION" \
+  --nat-custom-subnet-ip-ranges="$DB_SUBNET" \
+  --auto-allocate-nat-external-ips --project="$PROJECT_ID"
+
+gcloud compute firewall-rules create naisa-ssh-from-iap \
+  --network="$NETWORK" --direction=INGRESS --allow=tcp:22 \
+  --source-ranges=35.235.240.0/20 --target-tags=naisa-iap-ssh \
+  --project="$PROJECT_ID"
+
+gcloud compute instances create "$VM" \
+  --zone="$ZONE" --machine-type=e2-medium \
+  --image-project=ubuntu-os-cloud --image-family=ubuntu-2404-lts-amd64 \
+  --boot-disk-type=pd-balanced --boot-disk-size=20GB \
+  --subnet="$DB_SUBNET" --private-network-ip="$VM_IP" --no-address \
+  --no-service-account --no-scopes --metadata=enable-oslogin=TRUE \
+  --tags=naisa-iap-ssh --project="$PROJECT_ID"
+```
+
+While still in the **Cloud Shell**, run the [network setup
+script](../../deploy/cloud-run-network.sh) from the repository root. The script
+creates the `naisa-run-egress` subnet in `$REGION`, applies the PostgreSQL
+firewall rules to the VM, and prints the JDBC URL. After running the script, the
+subnet can be found in the Console under **VPC network → VPC networks →
+naisa-vpc → Subnets**.
+
+```bash
+bash deploy/cloud-run-network.sh "$PROJECT_ID" "$VM" "$ZONE" "$RUN_CIDR"
+```
+
+#### 3. Install and configure PostgreSQL
+
+From **Cloud Shell**, copy the PostgreSQL setup script to the VM and open SSH.
+If `gcloud` asks to create an SSH key, follow the prompt.
+
+Project Owners already have IAP tunnel access and OS Admin Login. If you are
+using a different role, ask a project IAM administrator for both permissions.
+
+```bash
+gcloud compute scp deploy/postgres-vm.sh "$VM:naisa-postgres-vm.sh" \
+  --zone="$ZONE" --tunnel-through-iap --project="$PROJECT_ID"
+
+gcloud compute ssh "$VM" \
+  --zone="$ZONE" --tunnel-through-iap --project="$PROJECT_ID"
+```
+
+In the **VM's SSH session**, install PostgreSQL 18, then run the [database setup
+script](../../deploy/postgres-vm.sh).
+
+```bash
 sudo apt-get update
-sudo apt-get -y upgrade
-
-# Install PostgreSQL 18
-sudo apt install -y postgresql-common
+sudo apt-get install -y postgresql-common
 sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
-sudo apt-get install -y postgresql-18
-
-# Install Java 21
-sudo apt-get install -y openjdk-21-jdk-headless
-
-# Install git, make, and curl
-sudo apt-get install -y git make curl
-
-# Configuring the Naisa database on the VM:
-sudo -u postgres createuser --pwprompt naisa
-sudo -u postgres createdb --owner=naisa naisa
-
-# Clone and configure the Naisa service
-git clone --branch main https://github.com/TypingHare/naisa.git ~/naisa
-cd ~/naisa
-install -m 600 server/src/main/resources/database.example.properties \
-  server/src/main/resources/database.properties
+sudo apt-get update
+sudo apt-get install -y postgresql-18 python3
+sudo bash "$HOME/naisa-postgres-vm.sh" 10.150.0.10 10.90.0.0/26
 ```
 
-On the VM, open `server/src/main/resources/database.properties` in a text
-editor. Set the datasource URL to `jdbc:postgresql://127.0.0.1:5432/naisa` and
-the username to `naisa`. Add `spring.datasource.password` with the password set
-when creating the `naisa` login. Then add the `server.address` line below.
+Use the password prompt from `postgres-vm.sh` to set the PostgreSQL password
+for `naisa`. When the script reports `accepting connections`, type `exit` to
+return to Cloud Shell.
 
-```properties
-server.address=127.0.0.1
-```
+#### 4. Set up the runtime account, secret, and build permissions
 
-#### Starting the app on the server
-
-Start the service in the `server` workspace using the following command:
+In **Cloud Shell**, create the Cloud Run runtime account. Enter the PostgreSQL
+password you set in step 3. The command below sends it directly to Secret
+Manager.
 
 ```bash
-make start
+gcloud iam service-accounts create naisa-run-runtime \
+  --display-name='Naisa Cloud Run runtime' --project="$PROJECT_ID"
 ```
 
-In a separate browser-based SSH session, use `curl -i http://127.0.0.1:8080/v1/health` and
-verify that the service returns HTTP 204 to make sure the service is online.
-
-### Stopping the app on the server
-
-If the server is running in the foreground in your SSH session, press Ctrl+C to
-stop it. To stop a background process, use the commands below.
-
-```
-# Find what is listening on the port:
-sudo ss -ltnp 'sport = :8080'
-
-# Use the PID from the above command for the following.
-# Check that the process is the correct Naisa server
-ps -fp PID
-
-# Kill the process
-kill -TERM PID
-```
-
-Then, start the app again using the above instructions.
-
-##### Update the app after changes to GitHub
-
-To deploy the latest changes from `main`, stop the app if it is running. Then
-run the following command from `~/naisa` on the VM.
+Run the following line by itself. Type the password at the prompt and press
+**Enter**. The terminal hides what you type.
 
 ```bash
-git pull --ff-only origin main
+read -r -s -p 'PostgreSQL password for naisa: ' DB_PASSWORD
 ```
 
-After updating, use the instructions in **Starting the app on the server** to
-restart the app.
+Then run this block to create the secret from the value you entered and grant
+access to the Cloud Run runtime account.
+
+```bash
+printf '\n'
+printf '%s' "$DB_PASSWORD" | gcloud secrets create naisa-db-password \
+  --replication-policy=automatic --data-file=- --project="$PROJECT_ID"
+unset DB_PASSWORD
+
+gcloud secrets add-iam-policy-binding naisa-db-password \
+  --member="serviceAccount:$RUNTIME_SA" \
+  --role=roles/secretmanager.secretAccessor --condition=None \
+  --project="$PROJECT_ID"
+```
+
+Next, find the default Cloud Build account.
+
+```bash
+gcloud builds get-default-service-account \
+  --region="$REGION" --project="$PROJECT_ID"
+```
+
+Set `BUILD_SA` to the email shown above.
+
+```bash
+BUILD_SA='REPLACE_WITH_CLOUD_BUILD_ACCOUNT_EMAIL'
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$BUILD_SA" \
+  --role=roles/cloudbuild.builds.builder --condition=None
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$BUILD_SA" --role=roles/run.admin --condition=None
+
+gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
+  --member="serviceAccount:$BUILD_SA" --role=roles/iam.serviceAccountUser \
+  --condition=None --project="$PROJECT_ID"
+
+gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
+  --member="$DEPLOYER" --role=roles/iam.serviceAccountUser \
+  --condition=None --project="$PROJECT_ID"
+```
+
+#### 5. Connect GitHub and deploy the API
+
+1. In the project's Google Cloud console, open **Cloud Run → Connect repository
+   → Cloud Build → Set up with Cloud Build** and connect the naisa repo. If the
+   repo is missing, its GitHub owner or administrator must grant the Cloud Build
+   app access to it.
+2. Set **Branch** to `^main$`, **Build type** to **Java via Google Cloud's
+   buildpacks**, and **Build context directory** to `server/`. Leave the
+   entrypoint blank and save the build settings.
+3. Set **Service name** to `naisa-api` and **Region** to `us-east4`. Choose
+   **All** for ingress and **Allow public access**.
+4. Under **Networking**, select **Connect to a VPC for outbound traffic** and
+   **Send traffic directly to a VPC**. Select `naisa-vpc`, subnet
+   `naisa-run-egress`, and the option to route only private IP traffic through
+   the VPC.
+5. Under **Security**, choose the `naisa-run-runtime` service account. Under
+   **Containers → Variables & Secrets**, keep the container port at `8080` and
+   add these settings:
+
+   - `SPRING_DATASOURCE_URL` = `jdbc:postgresql://10.150.0.10:5432/naisa`
+   - `SPRING_DATASOURCE_USERNAME` = `naisa`
+   - Under **Reference a secret**, set `SPRING_DATASOURCE_PASSWORD` to
+     `naisa-db-password`. Select version `1` for a newly created secret.
+
+6. Click **Create**. If the build or deploy fails, open and check the logs.
+
+#### 6. Verify the service and hand it off
+
+From **Cloud Shell**, get the service base URL.
+
+```bash
+SERVICE_URL=$(gcloud run services describe "$SERVICE" \
+  --region="$REGION" --project="$PROJECT_ID" --format='value(status.url)')
+NAISA_API_BASE="$SERVICE_URL/v1"
+
+printf '%s\n' "$NAISA_API_BASE"
+curl -i "$NAISA_API_BASE/health"
+curl -i -X POST "$NAISA_API_BASE/clients"
+```
+
+Check that the service was setup correctly. You should see `204 No Content` for
+health and `201 Created` for key issuance. The second request creates a client
+in PostgreSQL and returns its API key. That key can be used to test from a
+device outside of the GCP project.
