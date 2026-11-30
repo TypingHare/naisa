@@ -39,6 +39,28 @@ jobs:
       - name: Linting
         run: ./mvnw checkstyle:check && ./mvnw pmd:check -Dpmd.printFailingErrors=true
 
+      - name: Build the service
+        run: ./mvnw --batch-mode -DskipTests package
+
+      - name: Start the packaged service with deployment settings
+        env:
+          PORT: "8081"
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/naisa
+          SPRING_DATASOURCE_USERNAME: naisa
+          SPRING_DATASOURCE_PASSWORD: ci_password
+        run: |
+          java -jar target/*.jar &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          base_url="http://127.0.0.1:$PORT/v1"
+          status=$(curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 5 \
+            --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "$base_url/health")
+          test "$status" = 204
+          status=$(curl --max-time 5 --silent --show-error --output /dev/null \
+            --write-out '%{http_code}' --request POST "$base_url/clients")
+          test "$status" = 201
+
       - name: Configure CI database
         run: |
           cat > src/main/resources/database.properties <<'EOF'
@@ -57,9 +79,6 @@ jobs:
 
           umask 077
           printf '%s\n' 'localhost:5432:postgres:naisa:ci_password' > "$HOME/.pgpass"
-
-      - name: Build
-        run: ./mvnw --batch-mode -DskipTests package
 
       - name: Run unit tests
         run: make run-unit-tests
