@@ -1,6 +1,8 @@
 package com.naisa.interceptor;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -44,6 +46,11 @@ import tools.jackson.databind.ObjectMapper;
 public class AuthorizationInterceptor implements HandlerInterceptor {
     private ClientService clientService;
 
+    /**
+     * Mapping from API keys to client instances.
+     */
+    private Map<String, Client> clientCache = new HashMap<>();
+
     public static final String ERROR_CODE_INVALID_AUTHORIZATION_HEADER =
         "authorization.invalid_authorization_header";
     public static final String ERROR_CODE_NO_API_KEY_PROVIDED = "authorization.no_api_key_provided";
@@ -62,6 +69,11 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
      * attribute submitted data without accepting a client identifier from the request body.
      * Requests with missing or invalid credentials receive an unauthorized response and do not
      * reach the handler. Handlers without the authorization annotation are allowed to proceed.
+     *
+     * <p>
+     * after getting the API key from the header, check if it has been cached in `clientCache`. If
+     * so, return the cached instance immediately; otherwise, fetch it from the database and save it
+     * to the cache on success.
      *
      * @param request  incoming request containing the authorization header
      * @param response response used to report an authentication failure
@@ -107,13 +119,20 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
                 final String apiKey = authorizationHeader.substring(
                     AUTHORIZATION_HEADER_PREFIX.length()
                 ).trim();
-                try {
-                    final Client client = clientService.getClientByApiKey(apiKey);
-                    request.setAttribute(REQUEST_ATTRIBUTE_CLIENT, client);
-                } catch (ClientException e) {
-                    buildResponse(response, Capsule.fromServiceException(e));
-                    return false;
+
+                if (clientCache.containsKey(apiKey)) {
+                    request.setAttribute(REQUEST_ATTRIBUTE_CLIENT, clientCache.get(apiKey));
+                } else {
+                    try {
+                        final Client client = clientService.getClientByApiKey(apiKey);
+                        request.setAttribute(REQUEST_ATTRIBUTE_CLIENT, client);
+                        clientCache.put(apiKey, client);
+                    } catch (ClientException e) {
+                        buildResponse(response, Capsule.fromServiceException(e));
+                        return false;
+                    }
                 }
+
             }
         }
 
