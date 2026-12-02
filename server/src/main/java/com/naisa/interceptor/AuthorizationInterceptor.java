@@ -7,6 +7,7 @@ import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -51,14 +52,20 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
      */
     private Map<String, Client> clientCache = new HashMap<>();
 
+    private boolean useClientCache;
+
     public static final String ERROR_CODE_INVALID_AUTHORIZATION_HEADER =
         "authorization.invalid_authorization_header";
     public static final String ERROR_CODE_NO_API_KEY_PROVIDED = "authorization.no_api_key_provided";
     public static final String REQUEST_ATTRIBUTE_CLIENT = "client";
     private static final String AUTHORIZATION_HEADER_PREFIX = "Bearer ";
 
-    private AuthorizationInterceptor(final ClientService clientService) {
+    private AuthorizationInterceptor(
+        final ClientService clientService,
+        @Value("${cache.client.on}") final Boolean useClientCache
+    ) {
         this.clientService = clientService;
+        this.useClientCache = useClientCache;
     }
 
     /**
@@ -120,13 +127,15 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
                     AUTHORIZATION_HEADER_PREFIX.length()
                 ).trim();
 
-                if (clientCache.containsKey(apiKey)) {
+                if (clientCache.containsKey(apiKey) && useClientCache) {
                     request.setAttribute(REQUEST_ATTRIBUTE_CLIENT, clientCache.get(apiKey));
                 } else {
                     try {
                         final Client client = clientService.getClientByApiKey(apiKey);
                         request.setAttribute(REQUEST_ATTRIBUTE_CLIENT, client);
-                        clientCache.put(apiKey, client);
+                        if (useClientCache) {
+                            clientCache.put(apiKey, client);
+                        }
                     } catch (ClientException e) {
                         buildResponse(response, Capsule.fromServiceException(e));
                         return false;
