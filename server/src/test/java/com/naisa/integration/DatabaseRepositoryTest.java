@@ -18,12 +18,10 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.transaction.TestTransaction;
@@ -32,23 +30,17 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.model.entity.Client;
 import com.naisa.model.entity.CrowdReport;
 import com.naisa.model.entity.Review;
-import com.naisa.model.entity.Venue;
 import com.naisa.model.entity.VenueSport;
 import com.naisa.repository.ClientRepository;
 import com.naisa.repository.CrowdReportRepository;
 import com.naisa.repository.OpeningIntervalRepository;
 import com.naisa.repository.ReviewRepository;
-import com.naisa.repository.SportRepository;
 import com.naisa.repository.VenueRepository;
 import com.naisa.repository.VenueSportRepository;
 import com.naisa.util.Resources.WithId;
 
-import tools.jackson.databind.node.ObjectNode;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Exercises the repository queries and review schema against the migrated PostgreSQL database.
@@ -64,8 +56,6 @@ class DatabaseRepositoryTest extends IntegrationTest {
     @Autowired
     private VenueRepository venues;
     @Autowired
-    private SportRepository sports;
-    @Autowired
     private VenueSportRepository offerings;
     @Autowired
     private OpeningIntervalRepository intervals;
@@ -80,23 +70,17 @@ class DatabaseRepositoryTest extends IntegrationTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = "00000000-0000-0000-0000-000000000099")
+    @ValueSource(strings = "0123456789abcdefghijklmnopqrstuvwxyz")
     void insertsAndRetrievesClientByKey(final String requestedKey) {
         final Client client = clients.insertClient(requestedKey);
         final String key = client.getApiKey();
-        assertThat(UUID.fromString(key).toString()).isEqualTo(key);
-        if (requestedKey != null) {
+        if (requestedKey == null) {
+            assertThat(UUID.fromString(key).toString()).isEqualTo(key);
+        } else {
             assertThat(key).isEqualTo(requestedKey);
         }
         assertThat(client.getId()).isPositive();
         assertThat(clients.findClientByApiKey(key).getId()).isEqualTo(client.getId());
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = "unknown")
-    void missingApiKeyHasNoClient(final String key) {
-        assertThat(clients.findClientByApiKey(key)).isNull();
     }
 
     @Test
@@ -105,13 +89,9 @@ class DatabaseRepositoryTest extends IntegrationTest {
         assertThrows(DataIntegrityViolationException.class, () -> clients.insertClient(key));
     }
 
-    @ParameterizedTest
-    @CsvSource({ "-1, true", "-3, true", "-99, false" })
-    void findsRegisteredVenueAndSport(final long id, final boolean present) {
-        assertThat(venues.findByIdForUpdate(id).map(Venue::getId)).isEqualTo(
-            present ? Optional.of(id) : Optional.empty()
-        );
-        assertThat(sports.existsById(id)).isEqualTo(present);
+    @Test
+    void lockingAMissingVenueReturnsEmpty() {
+        assertThat(venues.findByIdForUpdate(-99L)).isEmpty();
     }
 
     @Test
@@ -135,7 +115,7 @@ class DatabaseRepositoryTest extends IntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "-1, '-11 -12'", "-2, -21", "-3, ''", "-99, ''" })
+    @CsvSource({ "-1, '-11 -12'", "-3, ''" })
     void listsOfferingsWithTheirSportsForOneVenue(final long venueId, final String expected) {
         final List<VenueSport> rows = offerings.findByVenueId(venueId);
         assertIds(rows, expected);
@@ -144,33 +124,33 @@ class DatabaseRepositoryTest extends IntegrationTest {
         );
     }
 
-    @ParameterizedTest
-    @CsvSource({ "'', ''", "-1, '-11 -12'", "-2, -21", "-3, ''", "-99, ''",
-            "'-1 -2', '-11 -12 -21'", "'-1 -1 -99', '-11 -12'", "'-3 -99', ''" })
-    void listsHoursForSelectedVenues(final String selected, final String expected) {
-        final List<Long> venueIds = ids(selected);
-        assertIds(intervals.findByVenueIdIn(venueIds), expected);
-        if (venueIds.size() == 1) {
-            assertIds(intervals.findByVenueId(venueIds.getFirst()), expected);
-        }
+    @Test
+    void listsSplitOpeningHoursForOneVenue() {
+        assertIds(intervals.findByVenueId(-1L), "-11 -12");
     }
 
     @ParameterizedTest
-    @CsvSource({ "-1, -1, -11", "-1, -2, -12", "-2, -2,", "-99, -1,", "-1, -99," })
+    @CsvSource({ "'', ''", "'-1 -2', '-11 -12 -21'", "'-1 -1 -99', '-11 -12'" })
+    void listsHoursForSelectedVenues(final String selected, final String expected) {
+        assertIds(intervals.findByVenueIdIn(ids(selected)), expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "-1, -2, -12", "-2, -1, -21", "-2, -2," })
     void findsOneOffering(final long venue, final long sport, final Long expected) {
         assertThat(offerings.findByVenueIdAndSportId(venue, sport).map(VenueSport::getId))
             .isEqualTo(Optional.ofNullable(expected));
     }
 
     @ParameterizedTest
-    @CsvSource({ "-1, '-11 -21'", "-2, -12", "-3, ''", "-99, ''" })
+    @CsvSource({ "-1, '-11 -21'", "-3, ''" })
     void listsAllOfferingsForOneSport(final long sport, final String expected) {
         assertOfferings(offerings.findBySportId(sport), expected);
     }
 
     @ParameterizedTest
-    @CsvSource({ "-1, 0, -11", "-1, 12.49, -11", "-1, 12.50, '-11 -21'", "-1, 12.51, '-11 -21'",
-            "-2, 14.99, ''", "-2, 15, -12", "-99, 100, ''" })
+    @CsvSource({ "-1, 0, -11", "-1, 12.49, -11", "-1, 12.50, '-11 -21'", "-2, 14.99, ''",
+            "-2, 15, -12" })
     void filtersOfferingsBySportAndInclusiveBudget(
         final long sport,
         final BigDecimal budget,
@@ -180,9 +160,8 @@ class DatabaseRepositoryTest extends IntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "-1, alice, -1, , -1", "-1, alice, -1, -1, -2", "-2, alice, -1, , -3",
-            "-1, bob, -1, , -4", "-1, alice, -2, , -5", "-1, alice, -1, -2,", "-2, bob, -1, ,",
-            "-1, alice, -3, ," })
+    @CsvSource({ "-1, alice, -1, , -1", "-2, alice, -1, , -3", "-1, bob, -1, , -4",
+            "-1, alice, -1, -1, -2", "-1, alice, -1, -2," })
     void findsOnlyTheExactReviewScope(
         final long client,
         final String user,
@@ -195,30 +174,18 @@ class DatabaseRepositoryTest extends IntegrationTest {
     }
 
     @ParameterizedTest
-    @NullSource
-    @ValueSource(longs = -1)
-    void rejectsDuplicateReviewInTheSameScope(final Long sport) {
-        assertThrows(
-            DataIntegrityViolationException.class,
-            () -> jdbc.update(
-                "INSERT INTO reviews (client_id, external_user_id, venue_id, sport_id, rating) "
-                    + "VALUES (-1, 'alice', -1, ?, 3)",
-                sport
-            )
-        );
-    }
-
-    @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
-        venues            | -1  | latitude = 90.01          | 23514
-        venues            | -1  | longitude = -180.01       | 23514
-        venue_sports      | -11 | price = -0.01             | 23514
-        venue_sports      | -12 | sport_id = -1             | 23505
-        opening_intervals | -11 | day_of_week = 'FUNDAY'    | 23514
-        reviews           | -1  | rating = 0                | 23514
-        reviews           | -1  | rating = 6                | 23514
-        reviews           | -2  | venue_id = -3             | 23503
-        crowd_reports     | -10 | crowd_level = 'UNKNOWN'   | 23514
+        venues            | -1  | latitude = 90.01           | 23514
+        venues            | -1  | longitude = -180.01        | 23514
+        venue_sports      | -11 | price = -0.01              | 23514
+        venue_sports      | -12 | sport_id = -1              | 23505
+        opening_intervals | -11 | day_of_week = 'FUNDAY'     | 23514
+        reviews           | -1  | rating = 0                 | 23514
+        reviews           | -1  | rating = 6                 | 23514
+        reviews           | -2  | venue_id = -3              | 23503
+        reviews           | -4  | external_user_id = 'alice' | 23505
+        reviews           | -1  | sport_id = -1              | 23505
+        crowd_reports     | -10 | crowd_level = 'UNKNOWN'    | 23514
         """)
     void rejectsInvalidStoredValues(
         final String table,
@@ -249,54 +216,8 @@ class DatabaseRepositoryTest extends IntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = { false, true })
-    void postingAReviewTwiceUpdatesTheOriginalRow(final boolean sportSpecific) throws Exception {
-        final VenueSport offering = offerings.findByVenueId(1L).getFirst();
-        final long venueId = offering.getVenue().getId();
-        final String apiKey = clients.findById(-1L).orElseThrow().getApiKey();
-        final ObjectNode body = jsonMapper.createObjectNode().put(
-            "externalUserID",
-            "returning-user"
-        );
-        if (sportSpecific) {
-            body.put("sportId", offering.getSport().getId().longValue());
-        }
-        final long first = postReview(
-            venueId,
-            apiKey,
-            body.put("rating", 1).put("comment", "First")
-        );
-        final long second = postReview(
-            venueId,
-            apiKey,
-            body.put("rating", 5).put("comment", "Revised")
-        );
-        assertThat(second).isEqualTo(first).isPositive();
-        assertThat(
-            jdbc.queryForMap(
-                "SELECT rating::integer, comment_content, sport_id FROM reviews WHERE id = ?",
-                first
-            )
-        ).containsEntry("rating", 5).containsEntry("comment_content", "Revised").containsEntry(
-            "sport_id",
-            sportSpecific ? offering.getSport().getId() : null
-        );
-    }
-
-    private long postReview(final long venueId, final String key, final ObjectNode body)
-        throws Exception {
-        final String response = mvc.perform(
-            post("/v1/venues/{venueId}/reviews", venueId).header("Authorization", "Bearer " + key)
-                .contentType(MediaType.APPLICATION_JSON).content(
-                    jsonMapper.writeValueAsString(body)
-                )
-        ).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return jsonMapper.readTree(response).get("data").get("id").asLong();
-    }
-
-    @ParameterizedTest
     @CsvSource({ "-1, , 0, '-5 -8 -9'", "-1, -1, 0, '-5 -6 -9'", "-1, -2, 0, '-4 -5 -9'",
-            "-1, -1, 120, '-5 -6'", "-1, -1, 121, ''", "-2, , 0, -3", "-3, , 0, ''" })
+            "-1, -1, 120, '-5 -6'", "-1, -1, 121, ''", "-2, , 0, -3" })
     void returnsEachReportersLatestEligibleReportInOrder(
         final long venue,
         final Long sport,

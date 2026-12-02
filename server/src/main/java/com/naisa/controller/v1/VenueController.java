@@ -34,6 +34,7 @@ import com.naisa.model.vo.AlternativeVenueResponse;
 import com.naisa.model.vo.CompareVenuesResponse;
 import com.naisa.model.vo.CrowdStatusResponse;
 import com.naisa.model.vo.ResourceIdResponse;
+import com.naisa.model.vo.ReviewResponse;
 import com.naisa.model.vo.VenueResponse;
 import com.naisa.model.vo.VenueSearchResultResponse;
 import com.naisa.service.CrowdReportService;
@@ -199,6 +200,24 @@ public class VenueController {
         final Review review = venueService.rateVenue(client, venueId, request);
         return ResponseEntity.ok(
             new Capsule<>("Review saved.", Resources.createResponseFrom(review))
+        );
+    }
+
+    /**
+     * Returns ratings and comments for the venue and its sports.
+     *
+     * @param venueId identifier taken from the request path
+     * @return HTTP 200 with the venue's reviews inside a capsule
+     * @throws VenueException if the venue does not exist
+     * @author Vincent Lai, Codex
+     */
+    @AuthorizationRequired
+    @GetMapping("/{venueId}/reviews")
+    public ResponseEntity<Capsule<List<ReviewResponse>>> getVenueReviews(
+        @PathVariable("venueId") final Long venueId
+    ) {
+        return ResponseEntity.ok(
+            new Capsule<>("Venue reviews retrieved.", venueService.getVenueReviews(venueId))
         );
     }
 

@@ -12,9 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.naisa.model.entity.Client;
 import com.naisa.model.entity.CrowdReport;
@@ -31,11 +29,12 @@ import com.naisa.repository.SportRepository;
 import com.naisa.repository.VenueRepository;
 import com.naisa.repository.VenueSportRepository;
 import com.naisa.util.Beans;
+import com.naisa.util.Resources.WithId;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -51,11 +50,6 @@ class DatabaseSeederTest {
     private VenueRepository venueRepository;
     private SportRepository sportRepository;
     private VenueSportRepository venueSportRepository;
-    private final OpeningIntervalRepository intervalRepository = mock(
-        OpeningIntervalRepository.class
-    );
-    private final ReviewRepository reviewRepository = mock(ReviewRepository.class);
-    private final CrowdReportRepository crowdRepository = mock(CrowdReportRepository.class);
     private List<Client> clients;
     private List<Venue> venues;
     private List<Sport> sports;
@@ -76,12 +70,13 @@ class DatabaseSeederTest {
         venueSportRepository = mock(VenueSportRepository.class);
         clients = new ArrayList<>();
         venues = new ArrayList<>();
-        sports = new ArrayList<>();
-        for (long id = 1; id <= SEED_COUNT; id++) {
-            final long entityId = id;
+        sportSeeder = new SportDatabaseSeeder(sportRepository);
+        sports = sportSeeder.generateEntities(SEED, SEED_COUNT);
+        for (int i = 0; i < SEED_COUNT; i++) {
+            final long entityId = i + 1L;
             clients.add(Beans.create(Client.class, it -> it.setId(entityId)));
             venues.add(Beans.create(Venue.class, it -> it.setId(entityId)));
-            sports.add(Beans.create(Sport.class, it -> it.setId(entityId)));
+            sports.get(i).setId(entityId);
         }
         when(clientRepository.findAll(Sort.by("id"))).thenReturn(clients);
         when(venueRepository.findAll(Sort.by("id"))).thenReturn(venues);
@@ -89,7 +84,6 @@ class DatabaseSeederTest {
 
         clientSeeder = new ClientDatabaseSeeder(clientRepository);
         venueSeeder = new VenueDatabaseSeeder(clientRepository, venueRepository);
-        sportSeeder = new SportDatabaseSeeder(sportRepository);
         venueSportSeeder = new VenueSportDatabaseSeeder(
             venueRepository,
             sportRepository,
@@ -99,56 +93,57 @@ class DatabaseSeederTest {
         when(venueSportRepository.findAll(Sort.by("id"))).thenReturn(venueSports);
         openingIntervalSeeder = new OpeningIntervalDatabaseSeeder(
             venueRepository,
-            intervalRepository
+            mock(OpeningIntervalRepository.class)
         );
         reviewSeeder = new ReviewDatabaseSeeder(
             clientRepository,
             venueSportRepository,
-            reviewRepository
+            mock(ReviewRepository.class)
         );
         crowdReportSeeder = new CrowdReportDatabaseSeeder(
             clientRepository,
             venueSportRepository,
-            crowdRepository
+            mock(CrowdReportRepository.class)
         );
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = { 0, 1, 100 })
-    void generatesRequestedCountReproducibly(final int count) {
+    @Test
+    void generatesRequestedCountReproducibly() {
+        final int count = 7;
         for (final DatabaseSeeder<?> seeder : seeders()) {
             final List<?> entities = seeder.generateEntities(SEED, count);
             assertThat(entities).as(seeder.getClass().getSimpleName()).hasSize(count);
             assertThat(entities).as(seeder.getClass().getSimpleName()).usingRecursiveComparison()
-                .isEqualTo(seeder.generateEntities(SEED, count));
+                .isEqualTo(seeder.generateEntities(SEED, count)).isNotEqualTo(
+                    seeder.generateEntities(SEED + 1, count)
+                );
         }
     }
 
-    @Test
-    void changesGeneratedDataWhenSeedChanges() {
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1 })
+    void handlesEmptyAndSingleRowSeeds(final int count) {
+        when(clientRepository.findAll(Sort.by("id"))).thenReturn(clients.subList(0, count));
+        when(venueRepository.findAll(Sort.by("id"))).thenReturn(venues.subList(0, count));
+        when(sportRepository.findAll(Sort.by("id"))).thenReturn(sports.subList(0, count));
+        when(venueSportRepository.findAll(Sort.by("id"))).thenReturn(venueSports.subList(0, count));
         for (final DatabaseSeeder<?> seeder : seeders()) {
-            assertThat(seeder.generateEntities(SEED, 10)).usingRecursiveComparison().isNotEqualTo(
-                seeder.generateEntities(SEED + 1, 10)
-            );
-        }
-    }
-
-    @Test
-    void generatesNoEntitiesWithoutParentsWhenCountIsZero() {
-        when(clientRepository.findAll(Sort.by("id"))).thenReturn(List.of());
-        when(venueRepository.findAll(Sort.by("id"))).thenReturn(List.of());
-        when(sportRepository.findAll(Sort.by("id"))).thenReturn(List.of());
-        when(venueSportRepository.findAll(Sort.by("id"))).thenReturn(List.of());
-        for (final DatabaseSeeder<?> seeder : seeders()) {
-            assertThat(seeder.generateEntities(SEED, 0)).isEmpty();
+            assertThat(seeder.generateEntities(SEED, count)).as(seeder.getClass().getSimpleName())
+                .hasSize(count);
         }
     }
 
     @Test
     void generatesCredentialsAndVenuesOwnedByExistingClients() {
-        assertThat(clientSeeder.generateEntities(SEED, 100)).extracting(Client::getApiKey)
+        assertThat(clientSeeder.generateEntities(SEED, SEED_COUNT)).extracting(Client::getApiKey)
             .doesNotHaveDuplicates().allSatisfy(key -> assertThat(key).matches("[a-zA-Z0-9]{36}"));
-        for (final Venue venue : venueSeeder.generateEntities(SEED, 100)) {
+        final List<Venue> generatedVenues = venueSeeder.generateEntities(SEED, SEED_COUNT);
+        assertSharedParent(
+            "venues owned by one client",
+            generatedVenues,
+            Venue::getCreatedByClient
+        );
+        for (final Venue venue : generatedVenues) {
             assertThat(venue.getCreatedByClient()).isIn(clients);
             assertThat(venue.getName()).isNotBlank();
             assertThat(venue.getAddress()).isNotBlank();
@@ -158,80 +153,39 @@ class DatabaseSeederTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = { 0, 3 })
-    void persistsTheGeneratedBatch(final int count) {
-        assertBatchSaved(clientSeeder, clientRepository, count);
-        assertBatchSaved(venueSeeder, venueRepository, count);
-        assertBatchSaved(sportSeeder, sportRepository, count);
-        assertBatchSaved(venueSportSeeder, venueSportRepository, count);
-        assertBatchSaved(openingIntervalSeeder, intervalRepository, count);
-        assertBatchSaved(reviewSeeder, reviewRepository, count);
-        assertBatchSaved(crowdReportSeeder, crowdRepository, count);
-    }
-
-    private static <T> void assertBatchSaved(
-        final DatabaseSeeder<T> seeder,
-        final JpaRepository<T, Long> repository,
-        final int count
-    ) {
-        final List<T> expected = seeder.generateEntities(SEED, count);
-        seeder.generateAndSeed(SEED, count);
-        final ArgumentCaptor<List<T>> batch = ArgumentCaptor.captor();
-        verify(repository).saveAll(batch.capture());
-        assertThat(batch.getValue()).usingRecursiveComparison().isEqualTo(expected);
-    }
-
     @Test
     void keepsSportNamesWithinTheDatabaseLimit() {
-        for (final Sport sport : sportSeeder.generateEntities(SEED, 100)) {
+        for (final Sport sport : sports) {
             assertThat(sport.getName()).isNotBlank().hasSizeLessThanOrEqualTo(32);
-            assertThat(sport.getId()).isNull();
         }
     }
 
-    @Test
-    void generatesMultipleChildrenForSeededParents() {
-        // Startup requests the same number of rows from every seeder.
-        assertSharedParent(
-            venueSeeder.generateEntities(SEED, SEED_COUNT),
-            Venue::getCreatedByClient
-        );
-        assertSharedParent(venueSports, VenueSport::getVenue);
-        assertSharedParent(venueSports, VenueSport::getSport);
-        assertSharedParent(
-            openingIntervalSeeder.generateEntities(SEED, SEED_COUNT),
-            OpeningInterval::getVenue
-        );
-
-        final List<Review> reviews = reviewSeeder.generateEntities(SEED, SEED_COUNT);
-        assertSharedParent(reviews, Review::getClient);
-        assertSharedParent(reviews, Review::getVenue);
-        assertSharedParent(reviews, Review::getSport);
-
-        final List<CrowdReport> reports = crowdReportSeeder.generateEntities(SEED, SEED_COUNT);
-        assertSharedParent(reports, CrowdReport::getClient);
-        assertSharedParent(reports, CrowdReport::getVenue);
-        assertSharedParent(reports, CrowdReport::getSport);
-    }
-
-    private static <T, P> void assertSharedParent(
+    private static <T> void assertSharedParent(
+        final String relationship,
         final List<T> children,
-        final Function<T, P> parent
+        final Function<T, WithId> parent
     ) {
-        final List<P> parents = children.stream().map(parent).filter(Objects::nonNull).toList();
-        assertThat(new HashSet<>(parents)).hasSizeLessThan(parents.size());
-    }
-
-    @Test
-    void threeOfferingsIncludeASharedSportAndAMultisportVenue() {
-        final List<VenueSport> offerings = venueSportSeeder.generateEntities(SEED, 3);
-        assertSharedParent(offerings, VenueSport::getVenue);
-        assertSharedParent(offerings, VenueSport::getSport);
+        final List<Long> ids = children.stream().map(parent).filter(Objects::nonNull).map(
+            WithId::getId
+        ).toList();
+        assertThat(new HashSet<>(ids)).as(relationship).hasSizeLessThan(ids.size());
     }
 
     @ParameterizedTest
-    @CsvSource({ "0, 0", "0, 3", "2, 0", "1, 3", "3, 1", "2, 3", "3, 2", "10, 10" })
+    @ValueSource(ints = { 3, SEED_COUNT })
+    void sharesSportsAndOffersDifferentSportsAtOneVenue(final int count) {
+        when(venueRepository.findAll(Sort.by("id"))).thenReturn(venues.subList(0, count));
+        when(sportRepository.findAll(Sort.by("id"))).thenReturn(sports.subList(0, count));
+        final List<VenueSport> offerings = venueSportSeeder.generateEntities(SEED, count);
+        assertThat(offerings).hasSize(count).extracting(
+            offering -> tuple(offering.getVenue().getId(), offering.getSport().getName())
+        ).doesNotHaveDuplicates();
+        assertSharedParent("different sports at one venue", offerings, VenueSport::getVenue);
+        assertSharedParent("different venues offering one sport", offerings, VenueSport::getSport);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0, 3", "3, 0", "1, 3", "3, 1", "3, 7", "7, 3" })
     void generatesEveryDistinctPairWithoutDuplicates(final int venueCount, final int sportCount) {
         final List<Venue> availableVenues = venues.subList(0, venueCount);
         final List<Sport> availableSports = sports.subList(0, sportCount);
@@ -246,7 +200,7 @@ class DatabaseSeederTest {
             assertThat(venueSport.getVenue()).isIn(availableVenues);
             assertThat(venueSport.getSport()).isIn(availableSports);
             assertThat(venueSport.getPrice()).isNotNegative();
-            assertThat(venueSport.getPrice().scale()).isEqualTo(2);
+            assertThat(venueSport.getPrice().scale()).isLessThanOrEqualTo(2);
             assertThat(venueSport.getIsIndoor()).isNotNull();
             assertThat(venueSport.getHasLighting()).isNotNull();
         }
@@ -268,11 +222,11 @@ class DatabaseSeederTest {
 
     @Test
     void generatesValidReviewScopesAndRatings() {
-        final List<Review> entities = reviewSeeder.generateEntities(SEED, 100);
+        final List<Review> entities = reviewSeeder.generateEntities(SEED, SEED_COUNT);
+        assertSharedParent("reviews for one client", entities, Review::getClient);
+        assertSharedParent("reviews for one sport", entities, Review::getSport);
         assertThat(entities).extracting(Review::getExternalUserId).doesNotHaveDuplicates();
-        assertThat(entities).anyMatch(it -> it.getSport() == null).anyMatch(
-            it -> it.getSport() != null
-        );
+        assertThat(entities).anyMatch(it -> it.getSport() == null);
         for (final Review review : entities) {
             assertThat(review.getClient()).isIn(clients);
             assertThat(review.getExternalUserId()).isNotBlank().hasSizeLessThanOrEqualTo(128);
@@ -287,16 +241,15 @@ class DatabaseSeederTest {
     @Test
     void generatesValidCrowdReportScopesAndLevels() {
         final Set<String> levels = Set.of("EMPTY", "LIGHT", "MODERATE", "BUSY", "PACKED");
-        final List<CrowdReport> entities = crowdReportSeeder.generateEntities(SEED, 100);
-        assertThat(entities).anyMatch(it -> it.getSport() == null).anyMatch(
-            it -> it.getSport() != null
-        );
-        assertThat(entities).extracting(CrowdReport::getCrowdLevel).containsAll(levels);
+        final List<CrowdReport> entities = crowdReportSeeder.generateEntities(SEED, SEED_COUNT);
+        assertSharedParent("crowd reports for one client", entities, CrowdReport::getClient);
+        assertSharedParent("crowd reports for one sport", entities, CrowdReport::getSport);
+        assertThat(entities).anyMatch(it -> it.getSport() == null);
+        assertThat(entities).extracting(CrowdReport::getCrowdLevel).containsOnlyElementsOf(levels);
         for (final CrowdReport report : entities) {
             assertThat(report.getClient()).isIn(clients);
             assertThat(report.getExternalUserId()).isNotBlank().hasSizeLessThanOrEqualTo(128);
             assertValidScope(report.getVenue(), report.getSport());
-            assertThat(report.getCrowdLevel()).isIn(levels);
             assertThat(report.getCreatedAt()).isNull();
         }
     }

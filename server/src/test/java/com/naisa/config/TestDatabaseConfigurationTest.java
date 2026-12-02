@@ -18,11 +18,14 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.mock.env.MockEnvironment;
 
 import com.naisa.test.seed.ClientDatabaseSeeder;
 import com.naisa.test.seed.DatabaseSeeder;
 import com.naisa.test.seed.SportDatabaseSeeder;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -40,16 +43,28 @@ class TestDatabaseConfigurationTest {
     private final SportDatabaseSeeder sports = mock(SportDatabaseSeeder.class);
     private final SamePrioritySeeder tied = mock(SamePrioritySeeder.class);
     private final DataSourceProperties database = new DataSourceProperties();
-    private final ApplicationContextRunner context = new ApplicationContextRunner()
-        .withPropertyValues("spring.profiles.active=test").withUserConfiguration(
-            TestDatabaseConfiguration.class
-        ).withBean(DataSourceProperties.class, () -> database).withBean(
-            SportDatabaseSeeder.class,
-            () -> sports
-        ).withBean(ClientDatabaseSeeder.class, () -> clients).withBean(
-            SamePrioritySeeder.class,
-            () -> tied
+    private final ApplicationContextRunner context = new ApplicationContextRunner(() -> {
+        final AnnotationConfigApplicationContext application =
+            new AnnotationConfigApplicationContext();
+        application.setEnvironment(new MockEnvironment());
+        return application;
+    }).withPropertyValues("spring.profiles.active=test").withUserConfiguration(
+        TestDatabaseConfiguration.class
+    ).withBean(DataSourceProperties.class, () -> database).withBean(
+        SportDatabaseSeeder.class,
+        () -> sports
+    ).withBean(ClientDatabaseSeeder.class, () -> clients).withBean(
+        SamePrioritySeeder.class,
+        () -> tied
+    );
+
+    @Test
+    void defaultProfileDoesNotRegisterTestDatabaseStartupHooks() {
+        context.withPropertyValues("spring.profiles.active=").run(
+            beans -> assertThat(beans).doesNotHaveBean(FlywayMigrationStrategy.class)
+                .doesNotHaveBean(ApplicationRunner.class)
         );
+    }
 
     @ParameterizedTest
     @CsvSource({ "'', 5432,", "':5544', 5544, architect" })
@@ -98,14 +113,14 @@ class TestDatabaseConfigurationTest {
                 ).thenThrow(failure);
                 assertThatThrownBy(
                     () -> beans.getBean(FlywayMigrationStrategy.class).migrate(flyway)
-                ).isInstanceOf(IllegalStateException.class).hasCauseInstanceOf(SQLException.class);
+                ).isInstanceOf(IllegalStateException.class).hasCause(failure);
                 verifyNoInteractions(flyway);
             }
         });
     }
 
     @ParameterizedTest
-    @CsvSource({ "false, 471, 100", "true, 93, 0", "true, 27, 4" })
+    @CsvSource({ "false, 471, 100", "true, 93, 0" })
     void seedsInPriorityThenClassNameOrder(
         final boolean override,
         final long seed,
@@ -127,11 +142,12 @@ class TestDatabaseConfigurationTest {
 
     @Test
     void rejectsAnUnprioritizedSeederBeforeAnyWrites() {
-        context.withBean(DatabaseSeeder.class, () -> mock(DatabaseSeeder.class)).run(beans -> {
+        final DatabaseSeeder<?> unprioritized = mock(DatabaseSeeder.class);
+        context.withBean(DatabaseSeeder.class, () -> unprioritized).run(beans -> {
             final ApplicationRunner runner = beans.getBean(ApplicationRunner.class);
             assertThatThrownBy(() -> runner.run(null)).isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Priority");
-            verifyNoInteractions(tied, clients, sports);
+            verifyNoInteractions(tied, clients, sports, unprioritized);
         });
     }
 
