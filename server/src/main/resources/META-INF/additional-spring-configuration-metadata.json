@@ -11,6 +11,12 @@
       "type": "java.lang.Integer",
       "description": "Number of entities requested from each database seeder.",
       "defaultValue": 100
+    },
+    {
+      "name": "api.issue-keys.on",
+      "type": "java.lang.Boolean",
+      "description": "Whether to register the POST /v1/clients endpoint.",
+      "defaultValue": true
     }
   ]
 }
