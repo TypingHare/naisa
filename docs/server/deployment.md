@@ -1,3 +1,59 @@
+### Run the API with NYC venue data on your laptop
+
+Start Docker Desktop and install JDK 21 or later. From the repository root, run
+these commands in a Bash-compatible terminal. The database uses port `55432` on
+your laptop.
+
+```bash
+docker run --rm -d --name naisa-seed-local \
+  -p 127.0.0.1:55432:5432 \
+  -e POSTGRES_DB=naisa -e POSTGRES_USER=naisa \
+  -e POSTGRES_PASSWORD=naisa-local-test postgres:18
+
+docker exec naisa-seed-local pg_isready -h 127.0.0.1 -U naisa -d naisa
+```
+
+If PostgreSQL reports `no response`, repeat the last command. When it reports
+`accepting connections`, build and start the API in the same terminal. Flyway
+creates the tables on startup.
+
+```bash
+cd server
+./mvnw -DskipTests package && \
+  SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:55432/naisa \
+  SPRING_DATASOURCE_USERNAME=naisa \
+  SPRING_DATASOURCE_PASSWORD=naisa-local-test \
+  PORT=8080 java -jar target/demo-2026.1.jar
+```
+
+Open a second terminal at the repository root. Check for `204 No Content`, then
+load the demo data and create a local API key.
+
+```bash
+curl -i http://localhost:8080/v1/health
+
+docker exec -i naisa-seed-local psql -X -U naisa -d naisa \
+  -v ON_ERROR_STOP=1 < deploy/seed-nyc-venues.sql
+
+curl -fsS -X POST http://localhost:8080/v1/clients
+```
+
+In Postman, set `baseUrl` to `http://localhost:8080`. Use `data.apiKey` from the
+last response as your Bearer token. Use the Tennis ID from the import output and
+a future date in `YYYY-MM-DD` format.
+
+1. Send `GET {{baseUrl}}/v1/venues` with the Tennis ID as `sportId`, the future
+   date as `date`, `time=14:00`, `maxDistance=10`, and `budget=0`. Set
+   `coordinates[0].latitude` to `40.7812` and `coordinates[0].longitude` to
+   `-73.9665`.
+2. Copy a `venueId` from the search results. Send
+   `GET {{baseUrl}}/v1/venues/{{venueId}}` with that ID.
+3. Send `GET {{baseUrl}}/v1/venues/alternatives` with the same search parameters
+   and `allowedChanges=TIME,MAX_DISTANCE`.
+
+To stop the API, press `Ctrl+C` in the first terminal. Run
+`docker stop naisa-seed-local` to stop the database and delete its local data.
+
 ### Deployment on GCP
 
 This document explains, step by step, how to reproduce the server deployment on
@@ -247,3 +303,85 @@ Check that the service was setup correctly. You should see `204 No Content` for
 health and `201 Created` for key issuance. The second request creates a client
 in PostgreSQL and returns its API key. That key can be used to test from a
 device outside of the GCP project.
+
+##### Optional demo venue data
+
+After the first Cloud Run revision starts and Flyway creates the tables, run
+this from the repository root in **Cloud Shell** to load
+[108 NYC venues](../../deploy/seed-nyc-venues.sql). The seed includes 25 sports
+and 21 venues with tennis. Each park record represents one property. Its
+facilities can be at different locations from the venue's map point. The seed
+lists three tennis centers separately and uses their indoor courts for tennis.
+
+The demo uses daily hours from 09:00 to 20:00 New York time and a $0 price for
+park offerings. The tennis centers use example weekday rates for one hour on an
+indoor court. Check each venue for actual fees, permits, hours, seasons, and
+closures.
+
+```bash
+gcloud compute ssh "$VM" --zone="$ZONE" --project="$PROJECT_ID" \
+  --tunnel-through-iap --ssh-flag=-T \
+  --command='sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d naisa' \
+  < deploy/seed-nyc-venues.sql
+```
+
+The script prints the sport IDs. Use one as `sportId` in a venue search. You can
+run the command again on the same database or on another VM after Flyway creates
+its tables. A repeat import keeps existing prices and hours and fills in missing
+lighting when the source records agree.
+
+#### 7. Automate venue imports
+
+The [venue import build](../../deploy/cloudbuild-venues.yaml) tests the SQL
+against a temporary PostgreSQL database before it publishes the import image. It
+then creates and runs one Cloud Run job for that build. The job uses the same
+private subnet, runtime account, and database secret as the API. Cloud Build
+waits for the job to finish and reports a failed import as a failed build.
+
+Use the Cloud Build account from the existing API trigger as `BUILD_SA`. In
+Cloud Shell, use the project, region, VM name, and zone from step 1. Set
+`DB_SECRET` to the same secret and version that the API uses.
+
+```bash
+DB_SECRET='naisa-db-password:1'
+read -r VM_IP NETWORK <<< "$(gcloud compute instances describe "$VM" \
+  --zone="$ZONE" --project="$PROJECT_ID" \
+  --format='value(networkInterfaces[0].networkIP,networkInterfaces[0].network.basename())')"
+
+gcloud artifacts repositories create naisa-venue-seed \
+  --repository-format=docker --location="$REGION" --project="$PROJECT_ID"
+```
+
+If the build account needs Artifact Registry write access, grant it on this
+repository.
+
+```bash
+gcloud artifacts repositories add-iam-policy-binding naisa-venue-seed \
+  --location="$REGION" --project="$PROJECT_ID" \
+  --member="serviceAccount:$BUILD_SA" --role=roles/artifactregistry.writer \
+  --condition=None
+```
+
+Create a second trigger in the same location as the API trigger. The value below
+is for the existing first-generation GitHub connection in `global`. This trigger
+runs when a venue import file changes on `main`.
+
+```bash
+TRIGGER_REGION='global'
+gcloud builds triggers create github --name=naisa-venue-cd \
+  --region="$TRIGGER_REGION" --project="$PROJECT_ID" \
+  --repo-owner=TypingHare --repo-name=naisa --branch-pattern='^main$' \
+  --build-config=deploy/cloudbuild-venues.yaml \
+  --included-files='deploy/seed-nyc-venues.sql,deploy/venue-seed.Dockerfile,deploy/check-venue-seed.sh,deploy/cloudbuild-venues.yaml' \
+  --service-account="projects/$PROJECT_ID/serviceAccounts/$BUILD_SA" \
+  --substitutions="_REGION=$REGION,_NETWORK=$NETWORK,_DB_HOST=$VM_IP,_DB_SECRET=$DB_SECRET"
+```
+
+If you create the trigger after the venue files reach `main`, run it once from
+the **Cloud Build → Triggers** page and select `main`. Check the build result in
+**Cloud Build → History**. Open the `naisa-seed-<build-id>` execution in **Cloud
+Run → Jobs** to see the import counts. On a database that already has the same
+seed, the venue insert count should be zero.
+
+If a catalog update needs a new database migration, deploy the API with that
+migration before you merge the catalog update.

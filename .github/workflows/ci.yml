@@ -88,3 +88,9 @@ jobs:
 
       - name: Start Service
         run: ./mvnw spring-boot:start && ./mvnw spring-boot:stop
+
+      - name: Check the venue seed and repeat import
+        working-directory: .
+        run: |
+          docker build --file deploy/venue-seed.Dockerfile --tag naisa-venue-seed:ci deploy
+          bash deploy/check-venue-seed.sh naisa-venue-seed:ci
