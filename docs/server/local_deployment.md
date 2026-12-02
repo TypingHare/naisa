@@ -1,8 +1,7 @@
-### Run the API with NYC venue data on your laptop
+### Run the Service Locally
 
 Start Docker Desktop and install JDK 21 or later. From the repository root, run
-these commands in a Bash-compatible terminal. The database uses port `55432` on
-your laptop.
+these commands. The database uses port `55432` locally.
 
 ```bash
 docker run --rm -d --name naisa-seed-local \
@@ -14,8 +13,7 @@ docker exec naisa-seed-local pg_isready -h 127.0.0.1 -U naisa -d naisa
 ```
 
 If PostgreSQL reports `no response`, repeat the last command. When it reports
-`accepting connections`, build and start the API in the same terminal. Flyway
-creates the tables on startup.
+`accepting connections`, build and start the API in the same terminal:
 
 ```bash
 cd server
@@ -26,8 +24,7 @@ cd server
   PORT=8080 java -jar target/demo-2026.1.jar
 ```
 
-Open a second terminal at the repository root. Check for `204 No Content`, then
-load the demo data and create a local API key.
+Open a second terminal at the repository root. Check for `204 No Content`, then load the demo data and create a local API key:
 
 ```bash
 curl -i http://localhost:8080/v1/health
