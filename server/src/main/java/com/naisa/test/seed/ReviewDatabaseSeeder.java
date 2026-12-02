@@ -75,6 +75,7 @@ public final class ReviewDatabaseSeeder extends DatabaseSeeder<Review> {
                 it.setSport(faker.bool().bool() ? venueSport.getSport() : null);
                 it.setRating((short) faker.number().numberBetween(1, 6));
                 it.setCommentContent(faker.lorem().sentence());
+                // it.setCreatedAt(faker.timestamp().idk())
             }));
         }
 

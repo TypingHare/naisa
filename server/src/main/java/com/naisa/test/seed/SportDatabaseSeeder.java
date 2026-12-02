@@ -1,6 +1,7 @@
 package com.naisa.test.seed;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import jakarta.annotation.Priority;
@@ -12,8 +13,6 @@ import org.springframework.stereotype.Component;
 import com.naisa.model.entity.Sport;
 import com.naisa.repository.SportRepository;
 import com.naisa.util.Beans;
-
-import net.datafaker.Faker;
 
 /**
  * Represents a sport database seeder.
@@ -45,7 +44,7 @@ public final class SportDatabaseSeeder extends DatabaseSeeder<Sport> {
     }
 
     /**
-     * Generates the requested number of sports using supported sport names.
+     * Cycles through a seed-shuffled catalog so nearby sport IDs have distinct names.
      *
      * @param seed  the seed to use for random data generation
      * @param count the number of sports to generate
@@ -54,12 +53,12 @@ public final class SportDatabaseSeeder extends DatabaseSeeder<Sport> {
      */
     @Override
     public List<Sport> generateEntities(final long seed, final int count) {
-        final Faker faker = getFaker(seed);
+        final List<String> names = new ArrayList<>(SPORT_NAMES);
+        Collections.shuffle(names, getFaker(seed).random().getRandomInternal());
         final List<Sport> sports = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            sports.add(Beans.create(Sport.class, it -> {
-                it.setName(faker.options().nextElement(SPORT_NAMES));
-            }));
+            final String name = names.get(i % names.size());
+            sports.add(Beans.create(Sport.class, it -> it.setName(name)));
         }
 
         return sports;
