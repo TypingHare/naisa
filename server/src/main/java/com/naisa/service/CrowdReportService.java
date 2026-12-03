@@ -35,9 +35,7 @@ import com.naisa.util.Beans;
  */
 @Service
 public class CrowdReportService {
-    /**
-     * Maps crowd-level scores from 0 (empty) to 4 (packed) to their crowd-level strings.
-     */
+    /** Maps crowd-level scores from 0 (empty) to 4 (packed) to their crowd-level strings. */
     public static final Map<Integer, String> CROWD_LEVEL_STRINGS_BY_SCORE = Map.of(
         0,
         CrowdConstant.CROWD_LEVEL_EMPTY,
@@ -51,9 +49,7 @@ public class CrowdReportService {
         CrowdConstant.CROWD_LEVEL_PACKED
     );
 
-    /**
-     * Maps crowd-level strings to their crowd-level scores.
-     */
+    /** Maps crowd-level strings to their crowd-level scores. */
     public static final Map<String, Integer> CROWD_LEVEL_SCORES_BY_STRINGS = Map.of(
         CrowdConstant.CROWD_LEVEL_EMPTY,
         0,
@@ -67,9 +63,7 @@ public class CrowdReportService {
         4
     );
 
-    /**
-     * Crowd-level strings ordered from empty to packed; each level's index is its score (0–4).
-     */
+    /** Crowd-level strings ordered from empty to packed; each level's index is its score (0–4). */
     public static final List<String> CROWD_LEVELS = List.of(
         CrowdConstant.CROWD_LEVEL_EMPTY,
         CrowdConstant.CROWD_LEVEL_LIGHT,
@@ -117,7 +111,7 @@ public class CrowdReportService {
         final Sport sport = sportId == null ? null
             : venueService.getVenueSport(venueId, sportId).getSport();
 
-        final CrowdReport report = Beans.create(CrowdReport.class, (it) -> {
+        final CrowdReport report = Beans.create(CrowdReport.class, it -> {
             it.setClient(client);
             it.setExternalUserId(request.getExternalUserId());
             it.setVenue(venue);
@@ -168,7 +162,7 @@ public class CrowdReportService {
             Comparator.comparing(CrowdReport::getCreatedAt).reversed()
         ).toList();
 
-        return Beans.create(CrowdStatusResponse.class, (it) -> {
+        return Beans.create(CrowdStatusResponse.class, it -> {
             it.setVenueId(venueId);
             it.setSource(source);
             it.setReportCount(reports.size());
@@ -239,10 +233,12 @@ public class CrowdReportService {
      * @param crowdLevelString the crowd-level string
      * @return the score from 0 (empty) to 4 (packed)
      * @throws CrowdException if the crowd-level string is invalid
-     * @author James Chen
+     * @author James Chen, Emily Wang
      */
     public static int getCrowdLevelScore(final String crowdLevelString) {
-        final Integer score = CROWD_LEVEL_SCORES_BY_STRINGS.getOrDefault(crowdLevelString, null);
+        // Map.of() rejects null keys, so a null level must be checked before the lookup.
+        final Integer score = crowdLevelString == null ? null
+            : CROWD_LEVEL_SCORES_BY_STRINGS.get(crowdLevelString);
         if (score == null) {
             throw CrowdException.INVALID_CROWD_LEVEL_STRING.clone();
         }
