@@ -1,7 +1,8 @@
 MVN = ./mvnw
 
 .PHONY: all format lint run-unit-tests run-integration-tests test \
-	unit-coverage coverage start stop run-test download-sources clean
+	unit-coverage coverage start stop run-test download-sources clean \
+	run-stress-test
 
 # Alias for `run-test`.
 all: run-test
@@ -62,3 +63,12 @@ download-sources:
 # Clean build artifacts.
 clean:
 	rm -rf target
+
+# Run a stress test case using K6. Please make sure that the API key exists in
+# the database. It should exist if the test random seed is 471 (default value).
+run-stress-test: src/test/js/stress.js
+	tomorrow=$$(date -d tomorrow +%F 2>/dev/null || date -v+1d +%F) && \
+	BASE_URL='http://localhost:8080' \
+	API_KEY='9JenCwWSxS4JlVF3lGMXAfqe3ykVoTMPbVpm' \
+	SEARCH_DATE="$$tomorrow" \
+	k6 run $<

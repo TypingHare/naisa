@@ -11,6 +11,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.naisa.common.Capsule;
 import com.naisa.exception.ServiceException;
@@ -53,6 +55,19 @@ public class GlobalExceptionHandler {
                 null,
                 ERROR_CODE_SERVER_INTERNAL_ERROR
             )
+        );
+    }
+
+    /**
+     * Handles requests for routes or static resources that do not exist.
+     *
+     * @return HTTP 404 with the error code {@code request.not_found}
+     * @author James Chen, Codex
+     */
+    @ExceptionHandler({ NoHandlerFoundException.class, NoResourceFoundException.class })
+    public ResponseEntity<Capsule<Object>> handleNotFound() {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+            new Capsule<>("The requested resource was not found.", null, "request.not_found")
         );
     }
 

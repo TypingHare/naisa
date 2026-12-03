@@ -3,7 +3,8 @@
 `POST /v1/clients`
 
 Issues a unique API key that can be used to authenticate requests to other API
-endpoints.
+endpoints. The server registers this endpoint at startup when
+`api.issue-keys.on=true`.
 
 ## Request
 
@@ -35,6 +36,7 @@ performed. An error response is returned if an internal server error occurs,
 such as a failure to connect to the database or insert a new client record. In
 such cases, the client receives the `server.internal_error` error code.
 
-| Status | `errorCode`             | Cause                 |
-| ------ | ----------------------- | --------------------- |
-| 500    | `server.internal_error` | Internal server error |
+| Status | `errorCode`             | Cause                        |
+| ------ | ----------------------- | ---------------------------- |
+| 404    | `request.not_found`     | API key issuance is disabled |
+| 500    | `server.internal_error` | Internal server error        |
