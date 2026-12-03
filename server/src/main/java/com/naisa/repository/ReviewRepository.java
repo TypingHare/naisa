@@ -1,9 +1,11 @@
 package com.naisa.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.annotation.Nullable;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +24,16 @@ import com.naisa.model.entity.Review;
  */
 @Repository
 public interface ReviewRepository extends JpaRepository<Review, Long> {
+    /**
+     * Lists whole-venue and sport-specific reviews for a venue, most recently updated first.
+     *
+     * @param venueId identifier of the reviewed venue
+     * @return matching reviews, ordered by descending ID when update times match
+     * @author Vincent Lai, Codex
+     */
+    @EntityGraph(attributePaths = "sport")
+    List<Review> findByVenueIdOrderByUpdatedAtDescIdDesc(Long venueId);
+
     /**
      * Finds a user's existing review for the requested venue and optional sport.
      *

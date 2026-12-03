@@ -25,6 +25,7 @@ import com.naisa.model.entity.Sport;
 import com.naisa.model.entity.Venue;
 import com.naisa.model.entity.VenueSport;
 import com.naisa.model.vo.OpeningIntervalResponse;
+import com.naisa.model.vo.ReviewResponse;
 import com.naisa.model.vo.VenueSearchResultResponse;
 import com.naisa.model.vo.VenueSportResponse;
 import com.naisa.repository.OpeningIntervalRepository;
@@ -404,6 +405,27 @@ public class VenueService {
         review.setCommentContent(request.getComment().strip());
 
         return reviewRepository.saveAndFlush(review);
+    }
+
+    /**
+     * Lists ratings and comments for the venue and its sports, most recently updated first.
+     *
+     * @param venueId identifier of the reviewed venue
+     * @return the venue's reviews, or an empty list if it has none
+     * @throws VenueException if the venue does not exist
+     * @author Vincent Lai, Codex
+     */
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> getVenueReviews(final Long venueId) {
+        getVenue(venueId);
+        return reviewRepository.findByVenueIdOrderByUpdatedAtDescIdDesc(venueId).stream().map(
+            review -> Beans.create(ReviewResponse.class, (it) -> {
+                it.setId(review.getId());
+                it.setRating(review.getRating());
+                it.setComment(review.getCommentContent());
+                it.setSportId(review.getSport() == null ? null : review.getSport().getId());
+            })
+        ).toList();
     }
 
     /**

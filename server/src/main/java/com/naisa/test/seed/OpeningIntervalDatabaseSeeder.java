@@ -45,7 +45,7 @@ public final class OpeningIntervalDatabaseSeeder extends DatabaseSeeder<OpeningI
     }
 
     /**
-     * Generates daytime opening intervals, visiting each venue before reusing one.
+     * Generates daytime opening intervals, giving every other venue two consecutive opening days.
      *
      * @param seed  the seed to use for random data generation
      * @param count the number of opening intervals to generate
@@ -58,17 +58,29 @@ public final class OpeningIntervalDatabaseSeeder extends DatabaseSeeder<OpeningI
         final Faker faker = getFaker(seed);
 
         final List<OpeningInterval> openingIntervals = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; openingIntervals.size() < count; i++) {
             final Venue venue = venues.get(i % venues.size());
-            openingIntervals.add(Beans.create(OpeningInterval.class, it -> {
-                it.setVenue(venue);
-                it.setDayOfWeek(faker.options().option(DayOfWeek.class));
-                it.setOpensAt(LocalTime.of(faker.number().numberBetween(6, 11), 0));
-                it.setClosesAt(LocalTime.of(faker.number().numberBetween(17, 24), 0));
-            }));
+            final DayOfWeek day = faker.options().option(DayOfWeek.class);
+            openingIntervals.add(createInterval(venue, day, faker));
+            if (i % 2 == 0 && openingIntervals.size() < count) {
+                openingIntervals.add(createInterval(venue, day.plus(1), faker));
+            }
         }
 
         return openingIntervals;
+    }
+
+    private static OpeningInterval createInterval(
+        final Venue venue,
+        final DayOfWeek day,
+        final Faker faker
+    ) {
+        return Beans.create(OpeningInterval.class, it -> {
+            it.setVenue(venue);
+            it.setDayOfWeek(day);
+            it.setOpensAt(LocalTime.of(faker.number().numberBetween(6, 11), 0));
+            it.setClosesAt(LocalTime.of(faker.number().numberBetween(17, 24), 0));
+        });
     }
 
     /**

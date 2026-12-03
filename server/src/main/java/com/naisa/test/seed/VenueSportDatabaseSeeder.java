@@ -30,6 +30,7 @@ import net.datafaker.Faker;
 @Priority(400)
 public final class VenueSportDatabaseSeeder extends DatabaseSeeder<VenueSport> {
     private static final Logger LOGGER = LoggerFactory.getLogger(VenueSportDatabaseSeeder.class);
+    private static final int COMPARISON_GROUP_SIZE = 5;
 
     private final VenueRepository venueRepository;
     private final SportRepository sportRepository;
@@ -50,7 +51,9 @@ public final class VenueSportDatabaseSeeder extends DatabaseSeeder<VenueSport> {
      * Generates distinct venue-sport pairs with prices and facility attributes.
      *
      * <p>
-     * Each pass visits every venue and advances its sport by one, avoiding duplicate pairs.
+     * In each group of five sports, the first is offered at up to five consecutive venues so they
+     * can be compared. The other sports start at their corresponding venues, giving those venues a
+     * second sport. Later passes continue each sport's rotation through the remaining venues.
      *
      * @param seed  the seed to use for random data generation
      * @param count the number of venue sports to generate
@@ -66,22 +69,49 @@ public final class VenueSportDatabaseSeeder extends DatabaseSeeder<VenueSport> {
             throw new IllegalArgumentException("Not enough distinct venue-sport pairs to seed.");
         }
         final Faker faker = getFaker(seed);
+        // Reserve a row for a second sport when a small batch can demonstrate both relationships.
+        final int comparisonSize = Math.clamp((long) count - 1, 2, COMPARISON_GROUP_SIZE);
 
         final List<VenueSport> venueSports = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            final int venueIndex = i % venues.size();
-            final Venue venue = venues.get(venueIndex);
-            final Sport sport = sports.get((venueIndex + i / venues.size()) % sports.size());
-            venueSports.add(Beans.create(VenueSport.class, it -> {
-                it.setVenue(venue);
-                it.setSport(sport);
-                it.setPrice(BigDecimal.valueOf(faker.number().numberBetween(0, 10_001), 2));
-                it.setIsIndoor(faker.bool().bool());
-                it.setHasLighting(faker.bool().bool());
-            }));
+        for (int pass = 0; venueSports.size() < count; pass++) {
+            for (int sport = 0; sport < sports.size(); sport++) {
+                final int venuesPerPass = sport % COMPARISON_GROUP_SIZE == 0 ? comparisonSize : 1;
+                final int start = pass * venuesPerPass;
+                final int end = Math.min(start + venuesPerPass, venues.size());
+                for (int offset = start; offset < end; offset++) {
+                    final Venue venue = venues.get((sport + offset) % venues.size());
+                    venueSports.add(createVenueSport(venue, sports.get(sport), faker));
+                    if (venueSports.size() == count) {
+                        return venueSports;
+                    }
+                }
+            }
         }
 
         return venueSports;
+    }
+
+    /**
+     * Creates the seeded offering for one venue and sport.
+     *
+     * @param venue the venue offering the sport
+     * @param sport the sport offered
+     * @param faker the generator for facility attributes
+     * @return the venue sport
+     * @author Vincent Lai, Codex
+     */
+    private static VenueSport createVenueSport(
+        final Venue venue,
+        final Sport sport,
+        final Faker faker
+    ) {
+        return Beans.create(VenueSport.class, it -> {
+            it.setVenue(venue);
+            it.setSport(sport);
+            it.setPrice(BigDecimal.valueOf(faker.number().numberBetween(0, 10_001), 2));
+            it.setIsIndoor(faker.bool().bool());
+            it.setHasLighting(faker.bool().bool());
+        });
     }
 
     /**
