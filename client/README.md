@@ -10,18 +10,18 @@ and ranks them by distance, price, and crowd.
 
 ## Commands
 
-| Command | What the user gets | Endpoints |
-| --- | --- | --- |
-| `plan` | The best venues for a group, ranked by the client | `GET /v1/venues`, then `GET /v1/venues/{id}/crowd-status` for each candidate |
-| `search` | Venues within reach of every group member | `GET /v1/venues` |
-| `show` | Address, sports, prices, and opening hours | `GET /v1/venues/{id}` |
-| `compare` | Side-by-side view with the nearest, cheapest, and least crowded | `GET /v1/venues/comparison` |
-| `crowd` | The current crowd level | `GET /v1/venues/{id}/crowd-status` |
-| `report` | Shares how crowded a venue is right now | `POST /v1/venues/{id}/crowd-reports` |
-| `review` | Rates a venue from 1 to 5 | `POST /v1/venues/{id}/reviews` |
-| `add-venue` | Submits a venue that is missing | `POST /v1/venues` |
-| `register`, `whoami` | Gets and shows this instance's API key | `POST /v1/clients` |
-| `health` | Checks that the service is reachable | `GET /v1/health` |
+| Command              | What the user gets                                              | Endpoints                                                                    |
+| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `plan`               | The best venues for a group, ranked by the client               | `GET /v1/venues`, then `GET /v1/venues/{id}/crowd-status` for each candidate |
+| `search`             | Venues within reach of every group member                       | `GET /v1/venues`                                                             |
+| `show`               | Address, sports, prices, and opening hours                      | `GET /v1/venues/{id}`                                                        |
+| `compare`            | Side-by-side view with the nearest, cheapest, and least crowded | `GET /v1/venues/comparison`                                                  |
+| `crowd`              | The current crowd level                                         | `GET /v1/venues/{id}/crowd-status`                                           |
+| `report`             | Shares how crowded a venue is right now                         | `POST /v1/venues/{id}/crowd-reports`                                         |
+| `review`             | Rates a venue from 1 to 5                                       | `POST /v1/venues/{id}/reviews`                                               |
+| `add-venue`          | Submits a venue that is missing                                 | `POST /v1/venues`                                                            |
+| `register`, `whoami` | Gets and shows this instance's API key                          | `POST /v1/clients`                                                           |
+| `health`             | Checks that the service is reachable                            | `GET /v1/health`                                                             |
 
 ### What `plan` does on top of the API
 
@@ -29,10 +29,10 @@ and ranks them by distance, price, and crowd.
 2. Keeps the 15 nearest results and asks the service for the crowd at each one.
 3. Applies the user's filters: `--indoor`, `--lit` (drops venues known to have
    no lights), and `--max-crowd LEVEL`.
-4. Scores each venue. Distance (for the farthest member), price, and crowd
-   (0–4) are each scaled to 0–1 and weighted by `--prefer`:
-   `balanced` (0.4/0.3/0.3), `close`, `cheap`, or `quiet` (0.7 on that factor).
-   A venue with no recent reports counts as MODERATE.
+4. Scores each venue. Distance (for the farthest member), price, and crowd (0–4)
+   are each scaled to 0–1 and weighted by `--prefer`: `balanced` (0.4/0.3/0.3),
+   `close`, `cheap`, or `quiet` (0.7 on that factor). A venue with no recent
+   reports counts as MODERATE.
 5. Prints the best `--top` venues (default 3). Lower scores are better.
 
 The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py).
@@ -41,8 +41,8 @@ The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py).
 
 The client is written in Python and talks to the service only over HTTP, using
 the endpoints documented in [`docs/server/endpoints`](../docs/server/endpoints).
-It shares no code with the Java service and never connects to its database.
-Any other service that implements the same endpoints and response format
+It shares no code with the Java service and never connects to its database. Any
+other service that implements the same endpoints and response format
 (`{"message", "data", "errorCode"}`) works with it: point `--base-url` at it.
 
 ## Build and run
@@ -99,8 +99,8 @@ so the client always sends one; the default is `--budget 1000`.
 Each running copy of Venue Finder is a separate **client instance**:
 
 1. On first use, an instance calls `POST /v1/clients` and receives its own API
-   key. The key is saved locally in `~/.naisa-client/<profile>.json`
-   (readable only by the current user).
+   key. The key is saved locally in `~/.naisa-client/<profile>.json` (readable
+   only by the current user).
 2. Every later request sends `Authorization: Bearer <apiKey>`. The service maps
    the key to a client ID, so it knows which instance sent each request and
    which crowd reports, reviews, and venues came from which instance.
