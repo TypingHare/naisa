@@ -2,8 +2,7 @@
 
 `GET /v1/venues/comparison`
 
-Compares two to five venues for a sport. This describes the current
-implementation; venue comparison is being refactored.
+Compares two to five venues for a sport by distance, price, and crowd level.
 
 Requires `Authorization: Bearer <apiKey>`. Responses use the
 [Capsule format](../architecture.md#capsule).
@@ -31,36 +30,72 @@ HTTP 200:
 {
   "message": "Venues compared.",
   "data": {
-    "venues": [
-      {"venueId": 1, "name": "Venue A", "distanceKm": 0.5, "hourlyPrice": 20.0, "isIndoor": true, "openNow": true, "crowdLevel": "LIGHT"},
-      {"venueId": 2, "name": "Venue B", "distanceKm": 1.2, "hourlyPrice": 10.0, "isIndoor": false, "openNow": false, "crowdLevel": null}
+    "venueComparisonResponses": [
+      {
+        "venueId": 1,
+        "name": "Venue A",
+        "distanceKm": 0.52,
+        "hourlyPrice": 20.00,
+        "isIndoor": true,
+        "openNow": true,
+        "crowdLevelScore": 1.0,
+        "crowdLevel": "LIGHT"
+      },
+      {
+        "venueId": 2,
+        "name": "Venue B",
+        "distanceKm": 1.24,
+        "hourlyPrice": 10.00,
+        "isIndoor": false,
+        "openNow": false,
+        "crowdLevelScore": null,
+        "crowdLevel": null
+      }
     ],
-    "nearestVenueId": 1,
-    "cheapestVenueId": 2,
-    "leastCrowdedVenueId": 1
+    "nearestVenueIds": [1, 2],
+    "cheapestVenueIds": [2, 1],
+    "leastCrowdedVenueIds": [1]
   }
 }
 ```
 
-Distances are in kilometers and prices are hourly dollar amounts for the sport.
-Results are ordered by distance, then venue ID. The three selected IDs identify
-the nearest, cheapest, and least crowded venues separately. Ties use the lowest
-venue ID; no overall score is calculated.
+`venueComparisonResponses` lists the venues in the order they were requested.
+For each venue:
 
-`openNow` uses each venue's local time and opening hours. It is null when hours
-or the time zone are unavailable. Crowd levels use the
-[crowd-status calculation](get-crowd-status.md) for the requested sport.
-Unknown levels are excluded when choosing the least crowded venue; if all are
-unknown, `leastCrowdedVenueId` is null.
+| Field | Meaning |
+| --- | --- |
+| `distanceKm` | Distance from the user's location in kilometers |
+| `hourlyPrice` | Hourly price of the requested sport at this venue |
+| `isIndoor` | Whether the requested sport is played indoors at this venue |
+| `openNow` | Whether the venue is open at the current time in `America/New_York`; false if it has no opening hours |
+| `crowdLevelScore` | Weighted crowd score from 0 (`EMPTY`) to 4 (`PACKED`), or null without recent reports |
+| `crowdLevel` | `crowdLevelScore` rounded to the nearest level (2.5 becomes `BUSY`), or null without recent reports |
+
+Crowd values come from the [crowd-status calculation](get-crowd-status.md) for
+the requested sport, so both venue-wide reports and reports for that sport
+count.
+
+The three ID lists rank the venues separately, each from lowest to highest:
+
+| Field | Ranked by |
+| --- | --- |
+| `nearestVenueIds` | `distanceKm` |
+| `cheapestVenueIds` | `hourlyPrice` |
+| `leastCrowdedVenueIds` | `crowdLevelScore`; venues without a crowd level are left out, so the list is empty if none have recent reports |
+
+Ties are broken by the lower venue ID. No overall score is calculated.
 
 ## Errors
 
 | Status | `errorCode` | Cause |
 | --- | --- | --- |
-| 400 | `request.validation_failed` | Invalid query fields or duplicate venue IDs |
-| 400 | `venue.sport_not_offered` | A venue does not offer the sport |
+| 400 | `request.validation_failed` | Missing or invalid query fields, or duplicate venue IDs |
+| 404 | `sport.not_found` | The sport does not exist |
 | 404 | `venue.not_found` | A venue does not exist |
-| 404 | `sport.not_found` | Sport does not exist |
+| 400 | `venue.sport_not_offered` | A venue does not offer the sport |
+
+Checks run in the order above. Venues are checked in the order they were
+requested, and the first venue that fails decides the error.
 
 All endpoints return HTTP 401 for a missing header
 (`authorization.no_api_key_provided`), an invalid Bearer header
