@@ -35,7 +35,8 @@ and ranks them by distance, price, and crowd.
    reports counts as MODERATE.
 5. Prints the best `--top` venues (default 3). Lower scores are better.
 
-The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py).
+The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py)
+and has its own unit tests.
 
 ## Independence from the service
 
@@ -115,3 +116,21 @@ machine, use different profiles: `--profile laptop-a` and `--profile laptop-b`.
 `whoami` shows which client ID an instance has.
 
 API keys are never committed to the repository.
+
+## Tests
+
+```sh
+python -m pytest tests -v
+```
+
+- [`tests/test_planner.py`](tests/test_planner.py): unit tests for the ranking
+  logic. They always run and need no service.
+- [`tests/test_e2e.py`](tests/test_e2e.py): end-to-end tests against a live
+  service. They run only when `NAISA_BASE_URL` is set. They register two
+  instances, create a fresh venue, and check crowd reports, reviews,
+  per-instance separation, and invalid inputs. To also test search and compare
+  against existing venues, set `NAISA_E2E_SPORT_ID`, `NAISA_E2E_LAT`, and
+  `NAISA_E2E_LON`. Each run creates one new venue.
+
+The manual checklist, including `plan` and the two-machine test, is in
+[`E2E_CHECKLIST.md`](E2E_CHECKLIST.md).
