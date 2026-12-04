@@ -35,8 +35,8 @@ and ranks them by distance, price, and crowd.
    reports counts as MODERATE.
 5. Prints the best `--top` venues (default 3). Lower scores are better.
 
-The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py)
-and has its own unit tests.
+The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py) and
+has its own unit tests.
 
 ## Independence from the service
 
