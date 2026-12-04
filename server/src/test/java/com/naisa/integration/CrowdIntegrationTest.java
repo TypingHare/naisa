@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -95,7 +96,7 @@ class CrowdIntegrationTest extends IntegrationTest {
         }));
     }
 
-    private MvcResult report(final String apiKey, final Long venueId, final Object body)
+    private MvcResult report(final String apiKey, final Object venueId, final Object body)
         throws Exception {
         return mvc.perform(
             MockMvcRequestBuilders.post("/v1/venues/" + venueId + "/crowd-reports").header(
@@ -132,7 +133,8 @@ class CrowdIntegrationTest extends IntegrationTest {
      * Partitions: venue-wide or sport-specific report (valid); externalUserId of length 1 and 128
      * (valid boundaries), 129, empty, blank, or missing (invalid); crowdLevel in the five levels
      * (valid) or lower case, unknown, or missing (invalid); sportId offered (valid), not offered,
-     * zero, or negative (invalid); unknown venue; unreadable JSON.
+     * zero, or negative (invalid); path venueId unknown, zero, negative, or not a number (invalid);
+     * unreadable JSON.
      */
     @Nested
     @DisplayName("POST crowd-reports")
@@ -225,6 +227,21 @@ class CrowdIntegrationTest extends IntegrationTest {
             assertEquals(404, result.getResponse().getStatus());
             assertEquals("venue.not_found", json(result).path("errorCode").asString());
         }
+
+        @ParameterizedTest(name = "venueId {0}")
+        @CsvSource({ "0, 404, venue.not_found", "-1, 404, venue.not_found",
+                "abc, 400, request.invalid_parameter" })
+        @DisplayName("rejects a path venue ID that is not positive or not a number")
+        void rejectsInvalidPathVenueId(
+            final String pathVenueId,
+            final int expectedStatus,
+            final String expectedErrorCode
+        ) throws Exception {
+            final MvcResult result = report(apiKeyA, pathVenueId, body("alice", "BUSY"));
+
+            assertEquals(expectedStatus, result.getResponse().getStatus());
+            assertEquals(expectedErrorCode, json(result).path("errorCode").asString());
+        }
     }
 
     /**
@@ -232,9 +249,10 @@ class CrowdIntegrationTest extends IntegrationTest {
      *
      * <p>
      * Partitions: no reports, one report, repeated reports from one reporter, the same user name
-     * from two clients, venue-wide only versus venue-wide plus sport reports; unknown venue and
-     * sport not offered (invalid). The 120-minute window cannot be reached through the API and is
-     * covered by the unit test {@code usesTwoHourCutoff}.
+     * from two clients, venue-wide only versus venue-wide plus sport reports; path venueId unknown,
+     * zero, negative, or not a number (invalid); sportId not offered, zero, negative, or not a
+     * number (invalid). The 120-minute window cannot be reached through the API and is covered by
+     * the unit test {@code usesTwoHourCutoff}.
      */
     @Nested
     @DisplayName("GET crowd-status")
@@ -319,6 +337,36 @@ class CrowdIntegrationTest extends IntegrationTest {
 
             assertEquals(400, response.mvcResult().getResponse().getStatus());
             assertEquals("venue.sport_not_offered", response.capsule().getErrorCode());
+        }
+
+        @ParameterizedTest(name = "venueId {0}")
+        @CsvSource({ "0, 404, venue.not_found", "-1, 404, venue.not_found",
+                "abc, 400, request.invalid_parameter" })
+        @DisplayName("rejects a path venue ID that is not positive or not a number")
+        void rejectsInvalidPathVenueId(
+            final String pathVenueId,
+            final int expectedStatus,
+            final String expectedErrorCode
+        ) throws Exception {
+            final MvcResponse<CrowdStatusResponse> response = sendRequest(
+                new Route(HttpMethod.GET, "/v1/venues/" + pathVenueId + "/crowd-status"),
+                CrowdStatusResponse.class
+            );
+
+            assertEquals(expectedStatus, response.mvcResult().getResponse().getStatus());
+            assertEquals(expectedErrorCode, response.capsule().getErrorCode());
+        }
+
+        @ParameterizedTest(name = "sportId {0}")
+        @CsvSource({ "0, venue.sport_not_offered", "-1, venue.sport_not_offered",
+                "abc, request.invalid_parameter" })
+        @DisplayName("rejects a sportId that is not positive or not a number")
+        void rejectsInvalidSportId(final String sportId, final String expectedErrorCode)
+            throws Exception {
+            final MvcResponse<CrowdStatusResponse> response = status("?sportId=" + sportId);
+
+            assertEquals(400, response.mvcResult().getResponse().getStatus());
+            assertEquals(expectedErrorCode, response.capsule().getErrorCode());
         }
     }
 }

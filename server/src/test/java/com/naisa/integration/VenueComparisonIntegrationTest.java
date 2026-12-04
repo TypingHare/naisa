@@ -43,8 +43,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  * <p>
  * Partitions: 2 and 5 venues (valid boundaries), 1 and 6 venues (invalid boundaries), duplicate
- * IDs, unknown venue, unknown sport, sport not offered; latitude and longitude at and just beyond
- * their limits; crowd reports deciding the least crowded venue.
+ * IDs, venue IDs that are zero, negative, or not numbers, unknown venue; sportId unknown, not
+ * offered, zero, negative, or not a number; latitude and longitude at and just beyond their limits
+ * or not numbers; each parameter missing; crowd reports deciding the least crowded venue.
  *
  * @author Emily Wang, Claude Code
  */
@@ -210,6 +211,39 @@ class VenueComparisonIntegrationTest extends IntegrationTest {
             expectedStatus,
             status(compare(venueIds.subList(0, 2), sportId, latitude, longitude))
         );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        delimiter = '|',
+        value = { "missing venueIds | sportId={sport}&latitude=20&longitude=20",
+                "missing sportId | venueIds={a},{b}&latitude=20&longitude=20",
+                "missing latitude | venueIds={a},{b}&sportId={sport}&longitude=20",
+                "missing longitude | venueIds={a},{b}&sportId={sport}&latitude=20",
+                "venue ID of 0 | venueIds={a},0&sportId={sport}&latitude=20&longitude=20",
+                "negative venue ID | venueIds={a},-1&sportId={sport}&latitude=20&longitude=20",
+                "venue ID not a number | venueIds={a},abc&sportId={sport}&latitude=20&longitude=20",
+                "sportId of 0 | venueIds={a},{b}&sportId=0&latitude=20&longitude=20",
+                "negative sportId | venueIds={a},{b}&sportId=-1&latitude=20&longitude=20",
+                "sportId not a number | venueIds={a},{b}&sportId=abc&latitude=20&longitude=20",
+                "latitude not a number | venueIds={a},{b}&sportId={sport}&latitude=abc&longitude=20" })
+    @DisplayName("rejects missing or malformed query parameters")
+    void rejectsMissingOrMalformedParameters(final String description, final String query)
+        throws Exception {
+        final String path = "/v1/venues/comparison?" + query.replace(
+            "{a}",
+            String.valueOf(venueIds.get(0))
+        ).replace("{b}", String.valueOf(venueIds.get(1))).replace(
+            "{sport}",
+            String.valueOf(sportId)
+        );
+        final MvcResponse<CompareVenuesResponse> response = sendRequest(
+            new Route(HttpMethod.GET, path),
+            CompareVenuesResponse.class
+        );
+
+        assertEquals(400, status(response));
+        assertEquals("request.validation_failed", response.capsule().getErrorCode());
     }
 
     @Test
