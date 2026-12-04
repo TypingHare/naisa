@@ -1,6 +1,6 @@
-# Pickup Finder — a NAISA client
+# Venue Finder — a NAISA client
 
-Pickup Finder is a command-line client for the NAISA venue service. It helps a
+Venue Finder is a command-line client for the NAISA venue service. It helps a
 group of players pick a sports venue that works for everyone. Its main command,
 `plan`, combines several API calls with its own ranking logic: it searches for
 venues every member can reach, looks up how crowded each one is, filters them,
@@ -35,8 +35,7 @@ and ranks them by distance, price, and crowd.
    A venue with no recent reports counts as MODERATE.
 5. Prints the best `--top` venues (default 3). Lower scores are better.
 
-The ranking code is in [`pickup_finder/planner.py`](pickup_finder/planner.py)
-and has its own unit tests.
+The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py).
 
 ## Independence from the service
 
@@ -55,7 +54,7 @@ cd client
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pickup_finder --help
+python -m naisa_client --help
 ```
 
 ## Connect to the cloud service
@@ -71,24 +70,24 @@ To use another service (for example a local one), set `NAISA_BASE_URL` or pass
 
 ```sh
 export NAISA_BASE_URL=http://localhost:8080
-python -m pickup_finder health
+python -m naisa_client health
 ```
 
 ## Example session
 
 ```sh
 # Two players near Columbia want basketball (sport 1) tomorrow at 18:30.
-python -m pickup_finder plan --sport 1 --date 2026-12-05 --time 18:30 \
+python -m naisa_client plan --sport 1 --date 2026-12-05 --time 18:30 \
     --at 40.8075,-73.9626 --at 40.8100,-73.9500 --max-km 3
 
 # Same, but indoor only and as quiet as possible.
-python -m pickup_finder plan --sport 1 --date 2026-12-05 --time 18:30 \
+python -m naisa_client plan --sport 1 --date 2026-12-05 --time 18:30 \
     --at 40.8075,-73.9626 --at 40.8100,-73.9500 --max-km 3 --indoor --prefer quiet
 
-python -m pickup_finder show 101
-python -m pickup_finder compare 101 102 103 --sport 1 --at 40.8075,-73.9626
-python -m pickup_finder --user alice report 101 busy --sport 1
-python -m pickup_finder --user alice review 101 5 "Great lights, fair price." --sport 1
+python -m naisa_client show 101
+python -m naisa_client compare 101 102 103 --sport 1 --at 40.8075,-73.9626
+python -m naisa_client --user alice report 101 busy --sport 1
+python -m naisa_client --user alice review 101 5 "Great lights, fair price." --sport 1
 ```
 
 The service has no endpoint that lists sports, so sport IDs come from
@@ -97,10 +96,10 @@ so the client always sends one; the default is `--budget 1000`.
 
 ## Multiple client instances
 
-Each running copy of Pickup Finder is a separate **client instance**:
+Each running copy of Venue Finder is a separate **client instance**:
 
 1. On first use, an instance calls `POST /v1/clients` and receives its own API
-   key. The key is saved locally in `~/.pickup-finder/<profile>.json`
+   key. The key is saved locally in `~/.naisa-client/<profile>.json`
    (readable only by the current user).
 2. Every later request sends `Authorization: Bearer <apiKey>`. The service maps
    the key to a client ID, so it knows which instance sent each request and
@@ -116,21 +115,3 @@ machine, use different profiles: `--profile laptop-a` and `--profile laptop-b`.
 `whoami` shows which client ID an instance has.
 
 API keys are never committed to the repository.
-
-## Tests
-
-```sh
-python -m pytest tests -v
-```
-
-- [`tests/test_planner.py`](tests/test_planner.py): unit tests for the ranking
-  logic. They always run and need no service.
-- [`tests/test_e2e.py`](tests/test_e2e.py): end-to-end tests against a live
-  service. They run only when `NAISA_BASE_URL` is set. They register two
-  instances, create a fresh venue, and check crowd reports, reviews,
-  per-instance separation, and invalid inputs. To also test search and compare
-  against existing venues, set `NAISA_E2E_SPORT_ID`, `NAISA_E2E_LAT`, and
-  `NAISA_E2E_LON`. Each run creates one new venue.
-
-The manual checklist, including `plan` and the two-machine test, is in
-[`E2E_CHECKLIST.md`](E2E_CHECKLIST.md).
