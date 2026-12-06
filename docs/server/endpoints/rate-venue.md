@@ -25,6 +25,18 @@ no reviews returns an empty `data` array.
 A null `sportId` indicates a whole-venue review. A review with no stored comment
 has a null `comment`.
 
+## Call-order constraints
+
+1. Call [`POST /v1/clients`](issue-key.md) first to obtain an API key, and
+   include `Authorization: Bearer <apiKey>` on both `POST` and `GET`.
+2. A venue must already exist (for example, created via
+   [`POST /v1/venues`](create-venue.md)) before listing or submitting reviews
+   for it.
+3. If `sportId` is supplied on `POST`, the venue must already offer that sport
+   in `venue_sports`.
+4. Any review saved by `POST /v1/venues/{venueId}/reviews` is immediately
+   visible in `GET /v1/venues/{venueId}/reviews`.
+
 ## Submit a review
 
 `POST /v1/venues/{venueId}/reviews`
@@ -70,13 +82,13 @@ are separate, as are reviews submitted through different clients.
 
 ## Errors
 
-| Status | `errorCode`                 | Cause                                                                |
-| ------ | --------------------------- | -------------------------------------------------------------------- |
-| 400    | `request.invalid_body`      | Missing or unreadable JSON, including decimal or overflowing ratings |
-| 400    | `request.validation_failed` | Missing or invalid fields, including integer ratings outside 1–5     |
-| 400    | `request.invalid_parameter` | Invalid venue ID format                                              |
-| 400    | `venue.sport_not_offered`   | Venue does not offer the specified sport                             |
-| 404    | `venue.not_found`           | Venue does not exist                                                 |
+| Endpoint   | Status | `errorCode`                 | Cause                                                                |
+| ---------- | ------ | --------------------------- | -------------------------------------------------------------------- |
+| `POST`     | 400    | `request.invalid_body`      | Missing or unreadable JSON, including decimal or overflowing ratings |
+| `POST`     | 400    | `request.validation_failed` | Missing or invalid fields, including integer ratings outside 1–5     |
+| `GET/POST` | 400    | `request.invalid_parameter` | Invalid venue ID format                                              |
+| `POST`     | 400    | `venue.sport_not_offered`   | Venue does not offer the specified sport                             |
+| `GET/POST` | 404    | `venue.not_found`           | Venue does not exist                                                 |
 
 All endpoints return HTTP 401 for a missing header
 (`authorization.no_api_key_provided`), an invalid Bearer header

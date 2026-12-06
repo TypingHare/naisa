@@ -12,7 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.naisa.model.entity.Client;
 import com.naisa.model.entity.CrowdReport;
@@ -35,12 +37,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * Verifies repeatable seeder generation and the constraints between generated records.
  *
- * @author Vincent Lai, Codex
+ * @author Vincent Lai, Codex, Vincent Lai, Gemini
  */
 class DatabaseSeederTest {
     private static final long SEED = 471L;
@@ -50,6 +53,9 @@ class DatabaseSeederTest {
     private VenueRepository venueRepository;
     private SportRepository sportRepository;
     private VenueSportRepository venueSportRepository;
+    private OpeningIntervalRepository openingIntervalRepository;
+    private ReviewRepository reviewRepository;
+    private CrowdReportRepository crowdReportRepository;
     private List<Client> clients;
     private List<Venue> venues;
     private List<Sport> sports;
@@ -91,19 +97,22 @@ class DatabaseSeederTest {
         );
         venueSports = venueSportSeeder.generateEntities(SEED, SEED_COUNT);
         when(venueSportRepository.findAll(Sort.by("id"))).thenReturn(venueSports);
+        openingIntervalRepository = mock(OpeningIntervalRepository.class);
+        reviewRepository = mock(ReviewRepository.class);
+        crowdReportRepository = mock(CrowdReportRepository.class);
         openingIntervalSeeder = new OpeningIntervalDatabaseSeeder(
             venueRepository,
-            mock(OpeningIntervalRepository.class)
+            openingIntervalRepository
         );
         reviewSeeder = new ReviewDatabaseSeeder(
             clientRepository,
             venueSportRepository,
-            mock(ReviewRepository.class)
+            reviewRepository
         );
         crowdReportSeeder = new CrowdReportDatabaseSeeder(
             clientRepository,
             venueSportRepository,
-            mock(CrowdReportRepository.class)
+            crowdReportRepository
         );
     }
 
@@ -131,6 +140,35 @@ class DatabaseSeederTest {
             assertThat(seeder.generateEntities(SEED, count)).as(seeder.getClass().getSimpleName())
                 .hasSize(count);
         }
+    }
+
+    /**
+     * Verifies that {@code generateAndSeed} saves the exact generated batch for every seeder.
+     *
+     * @author Vincent Lai, Gemini
+     */
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 3 })
+    void persistsGeneratedBatch(final int count) {
+        assertBatchSaved(clientSeeder, clientRepository, count);
+        assertBatchSaved(venueSeeder, venueRepository, count);
+        assertBatchSaved(sportSeeder, sportRepository, count);
+        assertBatchSaved(venueSportSeeder, venueSportRepository, count);
+        assertBatchSaved(openingIntervalSeeder, openingIntervalRepository, count);
+        assertBatchSaved(reviewSeeder, reviewRepository, count);
+        assertBatchSaved(crowdReportSeeder, crowdReportRepository, count);
+    }
+
+    private static <T> void assertBatchSaved(
+        final DatabaseSeeder<T> seeder,
+        final JpaRepository<T, Long> repository,
+        final int count
+    ) {
+        final List<T> expected = seeder.generateEntities(SEED, count);
+        seeder.generateAndSeed(SEED, count);
+        final ArgumentCaptor<List<T>> batch = ArgumentCaptor.captor();
+        verify(repository).saveAll(batch.capture());
+        assertThat(batch.getValue()).usingRecursiveComparison().isEqualTo(expected);
     }
 
     @Test
