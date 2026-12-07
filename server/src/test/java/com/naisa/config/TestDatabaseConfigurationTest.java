@@ -12,6 +12,8 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import org.springframework.boot.ApplicationRunner;
@@ -36,7 +38,7 @@ import static org.mockito.Mockito.when;
 /**
  * Verifies the test-profile startup runner without starting PostgreSQL.
  *
- * @author Vincent Lai, Codex
+ * @author Vincent Lai, Codex, Andrew Hsu, Codex
  */
 class TestDatabaseConfigurationTest {
     private final ClientDatabaseSeeder clients = mock(ClientDatabaseSeeder.class);
@@ -67,14 +69,16 @@ class TestDatabaseConfigurationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "'', 5432,", "':5544', 5544, architect" })
+    @CsvSource({ "localhost, '', 5432,", "127.0.0.1, ':5544', 5544, architect",
+            "[::1], ':5544', 5544, architect" })
     void recreatesTheConfiguredDatabaseBeforeMigrating(
+        final String host,
         final String urlPort,
         final int port,
         final String username
     ) {
-        database.setUrl("jdbc:postgresql://localhost" + urlPort + "/venue_test");
-        final String maintenanceUrl = "jdbc:postgresql://localhost:" + port + "/postgres";
+        database.setUrl("jdbc:postgresql://" + host + urlPort + "/venue_test");
+        final String maintenanceUrl = "jdbc:postgresql://" + host + ":" + port + "/postgres";
         final Connection connection = mock(Connection.class);
         final Statement statement = mock(Statement.class);
         final Flyway flyway = mock(Flyway.class);
@@ -85,8 +89,10 @@ class TestDatabaseConfigurationTest {
                 driver.when(() -> DriverManager.getConnection(maintenanceUrl, username, null))
                     .thenReturn(connection);
                 when(connection.createStatement()).thenReturn(statement);
+                when(statement.enquoteIdentifier("venue_test", true)).thenReturn("\"venue_test\"");
                 beans.getBean(FlywayMigrationStrategy.class).migrate(flyway);
                 final InOrder order = inOrder(connection, statement, flyway);
+                order.verify(statement).enquoteIdentifier("venue_test", true);
                 order.verify(connection).setAutoCommit(true);
                 order.verify(statement).executeUpdate(
                     "DROP DATABASE IF EXISTS \"venue_test\" WITH (FORCE)"
@@ -120,6 +126,28 @@ class TestDatabaseConfigurationTest {
     }
 
     @ParameterizedTest
+    @NullSource
+    @ValueSource(
+        strings = { "jdbc:postgresql:venue_test", "jdbc:postgresql://localhost",
+                "jdbc:postgresql://localhost/", "jdbc:postgresql://db.example.invalid/venue_test" })
+    void rejectsInvalidTestDatabaseUrlBeforeConnecting(final String url) {
+        database.setUrl(url);
+        final Flyway flyway = mock(Flyway.class);
+
+        context.run(beans -> {
+            try (MockedStatic<DriverManager> driver = mockStatic(DriverManager.class)) {
+                assertThatThrownBy(
+                    () -> beans.getBean(FlywayMigrationStrategy.class).migrate(flyway)
+                ).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(
+                    "spring.datasource.url"
+                );
+                driver.verifyNoInteractions();
+                verifyNoInteractions(flyway);
+            }
+        });
+    }
+
+    @ParameterizedTest
     @CsvSource({ "false, 471, 100", "true, 93, 0" })
     void seedsInPriorityThenClassNameOrder(
         final boolean override,
@@ -145,7 +173,7 @@ class TestDatabaseConfigurationTest {
         final DatabaseSeeder<?> unprioritized = mock(DatabaseSeeder.class);
         context.withBean(DatabaseSeeder.class, () -> unprioritized).run(beans -> {
             final ApplicationRunner runner = beans.getBean(ApplicationRunner.class);
-            assertThatThrownBy(() -> runner.run(null)).isInstanceOf(RuntimeException.class)
+            assertThatThrownBy(() -> runner.run(null)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Priority");
             verifyNoInteractions(tied, clients, sports, unprioritized);
         });

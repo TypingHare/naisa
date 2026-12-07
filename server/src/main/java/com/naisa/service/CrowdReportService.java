@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -135,7 +134,7 @@ public class CrowdReportService {
      * @param sportId the sport ID, or {@code null} for the entire venue
      * @return the crowd status
      * @throws VenueException if the venue does not exist or does not offer the sport
-     * @author Emily Wang, Claude Code, James Chen
+     * @author Emily Wang, Claude Code, James Chen, Andrew Hsu, Codex
      */
     @Transactional(readOnly = true)
     public CrowdStatusResponse getCrowdStatus(final Long venueId, final Long sportId) {
@@ -166,7 +165,7 @@ public class CrowdReportService {
             it.setVenueId(venueId);
             it.setSource(source);
             it.setReportCount(reports.size());
-            if (source == CrowdConstant.SOURCE_UNKNOWN) {
+            if (reports.isEmpty()) {
                 return;
             }
 
@@ -198,7 +197,7 @@ public class CrowdReportService {
      * @param crowdReports a list of crowd reports
      * @return the weighted crowd-level score from 0.0 to 4.0, or 0.0 for an empty list
      * @throws CrowdException if a report's crowd-level string or the calculated score is invalid
-     * @author James Chen
+     * @author James Chen, Andrew Hsu, Codex
      */
     private static double predictCrowdLevelScore(final List<CrowdReport> crowdReports) {
         if (crowdReports.isEmpty()) {
@@ -208,7 +207,7 @@ public class CrowdReportService {
         double weightedScore = 0.0;
         double totalWeight = 0.0;
         final Instant now = Instant.now();
-        final double halfLifeInMinutes = Math.floor(CrowdConstant.CROWD_REPORT_CUTOFF_MINUTES / 2);
+        final double halfLifeInMinutes = CrowdConstant.CROWD_REPORT_CUTOFF_MINUTES / 2;
         for (final CrowdReport report : crowdReports) {
             final long minutes = Duration.between(report.getCreatedAt(), now).toMinutes();
             final double weight = Math.pow(2, -minutes / halfLifeInMinutes);
@@ -244,32 +243,5 @@ public class CrowdReportService {
         }
 
         return score;
-    }
-
-    /**
-     * Finds the most frequently reported crowd level.
-     *
-     * <p>
-     * The reports must be sorted from newest to oldest, so that the first report with a tied level
-     * is the most recent one.
-     *
-     * @deprecated Crowd status now uses a weighted score instead of the most frequent level.
-     */
-    @SuppressWarnings("unused")
-    @Deprecated
-    private String findMostFrequentLevel(final List<CrowdReport> reports) {
-        final Map<String, Integer> counts = new HashMap<>();
-        for (final CrowdReport report : reports) {
-            counts.merge(report.getCrowdLevel(), 1, Integer::sum);
-        }
-
-        final int maxCount = counts.values().stream().max(Integer::compare).orElse(0);
-        for (final CrowdReport report : reports) {
-            if (counts.get(report.getCrowdLevel()) == maxCount) {
-                return report.getCrowdLevel();
-            }
-        }
-
-        return reports.get(0).getCrowdLevel();
     }
 }
