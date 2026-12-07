@@ -34,6 +34,8 @@ separately via Checkstyle (`server/.checkstyle.xml`) and PMD code-style rules
 - `make spotbugs`: Runs `./mvnw test-compile spotbugs:spotbugs`.
 - `make spotbugs-check`: Runs `./mvnw test-compile spotbugs:check` and fails if
   any unexcluded bug remains.
+- `make spotbugs-new-findings`: Runs the CI check against the
+  [reviewed T4 baseline](../../submissions/t4/reports/spotbugs-after.xml).
 - `make pmd-bugs`: Runs `./mvnw pmd:pmd -Dpmd.rulesets=.pmd/bug-ruleset.xml` to
   generate `server/target/pmd.xml`.
 
@@ -64,8 +66,9 @@ Once all feature PRs are merged into `main`:
         ../submissions/t4/reports/static-analysis/after/
     ```
 
-4. Add `./mvnw test-compile spotbugs:check` (and the PMD bug check) to
-   `.github/workflows/ci.yml` once the codebase is clean.
+4. Review remaining findings before updating the CI baseline. The T4 before
+   and after reports are in the
+   [submission evidence](../../submissions/t4/reports/README.md#static-bug-analysis).
 
 ## Excluded and disabled checks
 

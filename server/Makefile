@@ -1,6 +1,6 @@
 MVN = ./mvnw
 
-.PHONY: all format lint spotbugs spotbugs-check pmd-bugs static-analysis \
+.PHONY: all format lint spotbugs spotbugs-check spotbugs-new-findings pmd-bugs static-analysis \
 	run-unit-tests run-integration-tests test unit-coverage coverage start \
 	stop run-test download-sources clean run-stress-test
 
@@ -24,6 +24,11 @@ spotbugs:
 # Run SpotBugs and fail if any bugs remain.
 spotbugs-check:
 	$(MVN) test-compile spotbugs:check
+
+# Fail on findings absent from the reviewed report.
+spotbugs-new-findings:
+	$(MVN) --batch-mode compile spotbugs:check \
+		-Dspotbugs.excludeBugsFile="$(CURDIR)/../submissions/t4/reports/spotbugs-after.xml"
 
 # Run PMD with the dedicated bug-finding ruleset and generate target/pmd.xml.
 pmd-bugs:

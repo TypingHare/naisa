@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: read
@@ -38,6 +41,9 @@ jobs:
 
       - name: Linting
         run: ./mvnw checkstyle:check && ./mvnw pmd:check -Dpmd.printFailingErrors=true
+
+      - name: Check for new SpotBugs findings
+        run: make spotbugs-new-findings
 
       - name: Build the service
         run: ./mvnw --batch-mode -DskipTests package

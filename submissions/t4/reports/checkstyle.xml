@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="9.3">
+<file name="server/src/main/java/com/naisa/repository/ClientRepository.java">
+</file>
+<file name="server/src/main/java/com/naisa/repository/OpeningIntervalRepository.java">
+</file>
+<file name="server/src/main/java/com/naisa/repository/VenueSportRepository.java">
+</file>
+<file name="server/src/main/java/com/naisa/repository/ReviewRepository.java">
+</file>
+<file name="server/src/main/java/com/naisa/repository/VenueRepository.java">
+</file>
+<file name="server/src/main/java/com/naisa/repository/SportRepository.java">
+</file>
+<file name="server/src/main/java/com/naisa/repository/CrowdReportRepository.java">
+</file>
+<file name="server/src/main/java/com/naisa/Application.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/OpeningIntervalDatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/DatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/ReviewDatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/CrowdReportDatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/VenueDatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/ClientDatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/VenueSportDatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/test/seed/SportDatabaseSeeder.java">
+</file>
+<file name="server/src/main/java/com/naisa/util/Beans.java">
+</file>
+<file name="server/src/main/java/com/naisa/util/Iters.java">
+</file>
+<file name="server/src/main/java/com/naisa/util/Resources.java">
+</file>
+<file name="server/src/main/java/com/naisa/util/EarthCoordinates.java">
+</file>
+<file name="server/src/main/java/com/naisa/config/TestDatabaseConfiguration.java">
+</file>
+<file name="server/src/main/java/com/naisa/config/WebConfiguration.java">
+</file>
+<file name="server/src/main/java/com/naisa/controller/v1/ClientController.java">
+</file>
+<file name="server/src/main/java/com/naisa/controller/v1/HealthController.java">
+</file>
+<file name="server/src/main/java/com/naisa/controller/v1/VenueController.java">
+</file>
+<file name="server/src/main/java/com/naisa/controller/GlobalExceptionHandler.java">
+</file>
+<file name="server/src/main/java/com/naisa/common/Capsule.java">
+</file>
+<file name="server/src/main/java/com/naisa/common/annotation/AuthorizationRequired.java">
+</file>
+<file name="server/src/main/java/com/naisa/constant/CrowdConstant.java">
+</file>
+<file name="server/src/main/java/com/naisa/constant/VenueConstant.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/dto/CompareVenuesRequest.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/dto/ReportCrowdRequest.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/dto/CreateVenueRequest.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/dto/SearchVenuesRequest.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/dto/RateVenueRequest.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/dto/SearchAlternativeVenuesRequest.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/CompareVenuesResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/VenueResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/OpeningIntervalResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/VenueSportResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/ResourceIdResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/ReviewResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/VenueComparisonResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/VenueSearchResultResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/ReportCrowdResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/CrowdStatusResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/vo/AlternativeVenueResponse.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/entity/Client.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/entity/CrowdReport.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/entity/Review.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/entity/Venue.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/entity/VenueSport.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/entity/Sport.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/entity/OpeningInterval.java">
+</file>
+<file name="server/src/main/java/com/naisa/model/common/EarthCoordinate.java">
+</file>
+<file name="server/src/main/java/com/naisa/service/ClientService.java">
+</file>
+<file name="server/src/main/java/com/naisa/service/VenueComparisonService.java">
+</file>
+<file name="server/src/main/java/com/naisa/service/VenueSearchService.java">
+</file>
+<file name="server/src/main/java/com/naisa/service/VenueRetrievalService.java">
+</file>
+<file name="server/src/main/java/com/naisa/service/CrowdReportService.java">
+</file>
+<file name="server/src/main/java/com/naisa/service/VenueService.java">
+</file>
+<file name="server/src/main/java/com/naisa/exception/ServiceException.java">
+</file>
+<file name="server/src/main/java/com/naisa/exception/ClientException.java">
+</file>
+<file name="server/src/main/java/com/naisa/exception/VenueException.java">
+</file>
+<file name="server/src/main/java/com/naisa/exception/CrowdException.java">
+</file>
+<file name="server/src/main/java/com/naisa/interceptor/AuthorizationInterceptor.java">
+</file>
+<file name="server/src/main/java/com/naisa/interceptor/LoggingInterceptor.java">
+</file>
+<file name="server/src/test/java/com/naisa/test/seed/DatabaseSeederTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/util/Route.java">
+</file>
+<file name="server/src/test/java/com/naisa/util/MvcResponse.java">
+</file>
+<file name="server/src/test/java/com/naisa/config/TestDatabaseConfigurationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/VenueIntegrationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/VenueSubmissionIntegrationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/ApiAuthorizationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/DatabaseRepositoryTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/VenueComparisonIntegrationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/CrowdIntegrationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/ClientIntegrationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/constant/Routes.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/IntegrationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/service/VenueServiceTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/service/VenueSubmissionServiceTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/service/GroupVenueSearchTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/service/VenueComparisonServiceTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/service/CrowdReportServiceTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/service/VenueSearchTest.java">
+</file>
+</checkstyle>
