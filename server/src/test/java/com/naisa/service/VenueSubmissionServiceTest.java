@@ -1,6 +1,7 @@
 package com.naisa.service;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -23,6 +25,7 @@ import com.naisa.model.entity.Review;
 import com.naisa.model.entity.Sport;
 import com.naisa.model.entity.Venue;
 import com.naisa.model.entity.VenueSport;
+import com.naisa.model.vo.ReviewResponse;
 import com.naisa.repository.OpeningIntervalRepository;
 import com.naisa.repository.ReviewRepository;
 import com.naisa.repository.SportRepository;
@@ -35,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
@@ -45,10 +49,10 @@ import static org.mockito.Mockito.when;
  * Tests submission business rules using mocked repositories, without Spring or a database.
  *
  * <p>
- * AI-generated with Codex. HTTP validation and real persistence are exercised separately by the
- * operations 8-9 Postman collection.
+ * AI-generated with Codex and extended with Gemini. HTTP validation and real persistence are
+ * exercised separately by {@link com.naisa.integration.VenueSubmissionIntegrationTest}.
  *
- * @author Vincent Lai, Codex
+ * @author Vincent Lai, Codex, Vincent Lai, Gemini
  */
 @ExtendWith(MockitoExtension.class)
 class VenueSubmissionServiceTest {
@@ -110,10 +114,15 @@ class VenueSubmissionServiceTest {
         /**
          * Checks the stored fields, attribution, and database-assigned venue identifier.
          *
-         * @author Vincent Lai, Codex
+         * @author Vincent Lai, Codex, Vincent Lai, Gemini
          */
-        @Test
-        void createsNormalizedVenueAttributedToAuthenticatedClient() {
+        @ParameterizedTest
+        @CsvSource({ "'  America/New_York  ', America/New_York", "UTC, UTC" })
+        void createsNormalizedVenueAttributedToAuthenticatedClient(
+            final String inputTimezone,
+            final String expectedTimezone
+        ) {
+            request.setTimezone(inputTimezone);
             final Venue saved = Beans.create(Venue.class, it -> it.setId(VENUE_ID));
             when(venueRepository.saveAndFlush(any(Venue.class))).thenReturn(saved);
 
@@ -126,7 +135,7 @@ class VenueSubmissionServiceTest {
             assertEquals("1 Riverside Drive", venue.getAddress());
             assertEquals(40.812345, venue.getLatitude());
             assertEquals(-73.961234, venue.getLongitude());
-            assertEquals("America/New_York", venue.getTimezone());
+            assertEquals(expectedTimezone, venue.getTimezone());
             assertSame(client, venue.getCreatedByClient());
             assertNull(venue.getId());
             verifyNoInteractions(
@@ -329,6 +338,92 @@ class VenueSubmissionServiceTest {
                 () -> venueService.rateVenue(client, VENUE_ID, request)
             );
             assertEquals("venue.sport_not_offered", exception.getCode());
+            verifyNoInteractions(reviewRepository);
+        }
+    }
+
+    /**
+     * Tests venue review listing and missing-venue handling.
+     *
+     * @author Vincent Lai, Gemini
+     */
+    @Nested
+    class GetVenueReviews {
+        private Venue venue;
+
+        @BeforeEach
+        void setUp() {
+            venue = Beans.create(Venue.class, it -> it.setId(VENUE_ID));
+        }
+
+        /**
+         * Maps both whole-venue and sport-specific reviews into response objects in repository
+         * order.
+         *
+         * @author Vincent Lai, Gemini
+         */
+        @Test
+        void mapsWholeVenueAndSportSpecificReviews() {
+            final Sport sport = Beans.create(Sport.class, it -> it.setId(SPORT_ID));
+            final Review wholeVenueReview = Beans.create(Review.class, it -> {
+                it.setId(101L);
+                it.setRating((short) 5);
+                it.setCommentContent("Great court.");
+            });
+            final Review sportReview = Beans.create(Review.class, it -> {
+                it.setId(100L);
+                it.setRating((short) 4);
+                it.setCommentContent("Good lighting.");
+                it.setSport(sport);
+            });
+            when(venueRepository.findById(VENUE_ID)).thenReturn(Optional.of(venue));
+            when(reviewRepository.findByVenueIdOrderByUpdatedAtDescIdDesc(VENUE_ID)).thenReturn(
+                List.of(wholeVenueReview, sportReview)
+            );
+
+            final List<ReviewResponse> responses = venueService.getVenueReviews(VENUE_ID);
+
+            assertEquals(2, responses.size());
+            assertEquals(101L, responses.get(0).getId());
+            assertEquals((short) 5, responses.get(0).getRating());
+            assertEquals("Great court.", responses.get(0).getComment());
+            assertNull(responses.get(0).getSportId());
+            assertEquals(100L, responses.get(1).getId());
+            assertEquals((short) 4, responses.get(1).getRating());
+            assertEquals("Good lighting.", responses.get(1).getComment());
+            assertEquals(SPORT_ID, responses.get(1).getSportId());
+        }
+
+        /**
+         * Returns an empty list when the venue exists but has no reviews.
+         *
+         * @author Vincent Lai, Gemini
+         */
+        @Test
+        void returnsEmptyListWhenVenueHasNoReviews() {
+            when(venueRepository.findById(VENUE_ID)).thenReturn(Optional.of(venue));
+            when(reviewRepository.findByVenueIdOrderByUpdatedAtDescIdDesc(VENUE_ID)).thenReturn(
+                List.of()
+            );
+
+            assertTrue(venueService.getVenueReviews(VENUE_ID).isEmpty());
+        }
+
+        /**
+         * Rejects an absent venue before querying reviews.
+         *
+         * @author Vincent Lai, Gemini
+         */
+        @Test
+        void rejectsMissingVenue() {
+            when(venueRepository.findById(VENUE_ID)).thenReturn(Optional.empty());
+
+            final VenueException exception = assertThrows(
+                VenueException.class,
+                () -> venueService.getVenueReviews(VENUE_ID)
+            );
+
+            assertEquals("venue.not_found", exception.getCode());
             verifyNoInteractions(reviewRepository);
         }
     }

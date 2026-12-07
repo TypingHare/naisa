@@ -10,3 +10,21 @@ backend, which is a typical Spring Boot project. An application's architecture
 refers to the major design decisions regarding dependencies (e.g., third-party
 libraries and CLI tools), components (e.g., layers and utilities), communication
 (e.g., protocols between endpoints), and so on.
+
+## Endpoint documentation
+
+- [Issue API key](./endpoints/issue-key.md)
+- [Search venues](./endpoints/search-venues.md)
+- [Search alternative venues](./endpoints/search-alternatives.md)
+- [Get venue details](./endpoints/get-venue.md)
+- [Compare venues](./endpoints/compare-venues.md)
+- [Report crowd level](./endpoints/report-crowd.md)
+- [Get crowd status](./endpoints/get-crowd-status.md)
+- [Create a venue (Operation 8)](./endpoints/create-venue.md)
+- [Venue reviews (Operation 9)](./endpoints/rate-venue.md)
+
+## Testing documentation
+
+- [Create venue equivalence partitions](./testing/create-venue.md)
+- [Venue reviews equivalence partitions](./testing/rate-venue.md)
+- [Database constraints and seeders](./testing/database-and-seeders.md)

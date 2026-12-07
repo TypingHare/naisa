@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Exercises the repository queries and review schema against the migrated PostgreSQL database.
  *
- * @author Vincent Lai, Codex
+ * @author Vincent Lai, Codex, Vincent Lai, Gemini
  */
 @Order(1100)
 @Transactional
@@ -173,10 +173,18 @@ class DatabaseRepositoryTest extends IntegrationTest {
             .isEqualTo(Optional.ofNullable(expected));
     }
 
+    /**
+     * Verifies that invalid column values and foreign keys violate database constraints.
+     *
+     * @author Vincent Lai, Codex, Vincent Lai, Gemini
+     */
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+        venues            | -1  | latitude = -90.01          | 23514
         venues            | -1  | latitude = 90.01           | 23514
         venues            | -1  | longitude = -180.01        | 23514
+        venues            | -1  | longitude = 180.01         | 23514
+        venues            | -1  | created_by_client_id = -99 | 23503
         venue_sports      | -11 | price = -0.01              | 23514
         venue_sports      | -12 | sport_id = -1              | 23505
         opening_intervals | -11 | day_of_week = 'FUNDAY'     | 23514
@@ -202,6 +210,64 @@ class DatabaseRepositoryTest extends IntegrationTest {
             SQLException.class,
             cause -> assertThat(cause.getSQLState()).isEqualTo(sqlState)
         );
+    }
+
+    /**
+     * Verifies that valid schema boundary values are accepted across venue, offering, and review
+     * tables.
+     *
+     * @author Vincent Lai, Gemini
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+        venues       | -1  | latitude = -90.0
+        venues       | -1  | latitude = 90.0
+        venues       | -1  | longitude = -180.0
+        venues       | -1  | longitude = 180.0
+        venue_sports | -11 | price = 0.00
+        venue_sports | -11 | has_lighting = true
+        venue_sports | -11 | has_lighting = false
+        venue_sports | -11 | has_lighting = NULL
+        reviews      | -1  | rating = 1
+        reviews      | -1  | rating = 5
+        """)
+    void acceptsValidSchemaBoundaries(final String table, final long id, final String assignment) {
+        assertThat(jdbc.update("UPDATE " + table + " SET " + assignment + " WHERE id = ?", id))
+            .isEqualTo(1);
+    }
+
+    /**
+     * Verifies review ordering by descending update time then descending ID, with sport loading.
+     *
+     * @author Vincent Lai, Gemini
+     */
+    @Test
+    void listsVenueReviewsByUpdatedAtDescThenIdDesc() {
+        final List<Review> initial = reviews.findByVenueIdOrderByUpdatedAtDescIdDesc(-1L);
+        assertThat(initial).extracting(Review::getId).containsExactly(-1L, -2L, -3L, -4L);
+        assertThat(Hibernate.isInitialized(initial.get(1).getSport())).isTrue();
+
+        final Review revised = reviews.findById(-4L).orElseThrow();
+        revised.setRating((short) 5);
+        reviews.saveAndFlush(revised);
+
+        assertThat(reviews.findByVenueIdOrderByUpdatedAtDescIdDesc(-1L)).extracting(Review::getId)
+            .containsExactly(-4L, -1L, -2L, -3L);
+        assertThat(reviews.findByVenueIdOrderByUpdatedAtDescIdDesc(-3L)).isEmpty();
+    }
+
+    /**
+     * Verifies that deleting a venue-sport offering cascades to sport-specific reviews while
+     * keeping whole-venue reviews intact.
+     *
+     * @author Vincent Lai, Gemini
+     */
+    @Test
+    void deletingVenueSportCascadesToSportSpecificReviewsOnly() {
+        jdbc.update("DELETE FROM venue_sports WHERE id = -11");
+
+        assertThat(reviews.findById(-2L)).isEmpty();
+        assertThat(reviews.findById(-1L)).isPresent();
     }
 
     @Test

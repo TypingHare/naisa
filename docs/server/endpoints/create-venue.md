@@ -43,9 +43,22 @@ HTTP 201:
 ```
 
 Every successful request creates a new venue, even if the name or address
-already exists. Sports, prices, and opening hours are not created here.
-The venue can be retrieved and reviewed immediately, but sport searches need
-its offerings and hours to be added separately.
+already exists. Sports, prices, and opening hours are not created here. The
+venue can be retrieved and reviewed immediately, but sport searches need its
+offerings and hours to be added separately.
+
+## Call-order constraints
+
+1. Call [`POST /v1/clients`](issue-key.md) first to obtain an API key, and
+   include `Authorization: Bearer <apiKey>` in this request.
+2. Once this endpoint returns `data.id`, you can immediately query
+   [`GET /v1/venues/{venueId}`](get-venue.md) or submit and list reviews via
+   [`POST /v1/venues/{venueId}/reviews`](rate-venue.md) and
+   `GET /v1/venues/{venueId}/reviews`.
+3. Search ([`GET /v1/venues`](search-venues.md)), alternatives
+   ([`GET /v1/venues/alternatives`](search-alternatives.md)), and comparison
+   ([`GET /v1/venues/comparison`](compare-venues.md)) only match venues after
+   their sports and opening intervals exist in the database.
 
 ## Errors
 
