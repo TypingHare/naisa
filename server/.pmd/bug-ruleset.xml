@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    PMD bug-finding ruleset for the Naisa API (configured by Vincent Lai, Gemini).
+    Targets potential bugs, concurrency defects, security risks, and bad practices,
+    separate from the code-style rules in .pmd/ruleset.xml.
+-->
+<ruleset name="Naisa API PMD bug rules" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.github.io/schema/ruleset_2_0_0.xsd">
+  <description>PMD bug-finding rules for the Naisa API.</description>
+  <rule ref="category/java/errorprone.xml" />
+  <rule ref="category/java/bestpractices.xml" />
+  <rule ref="category/java/multithreading.xml" />
+  <rule ref="category/java/security.xml" />
+</ruleset>
