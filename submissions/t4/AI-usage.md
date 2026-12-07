@@ -165,3 +165,44 @@ total_input_tokens          : 121523126
 output_tokens               : 450661
 total_tokens                : 121973787
 ```
+
+## Andrew Hsu
+
+### Dec. 7, 2026: Cloud checks, client setup, demo rehearsal, and static analysis
+
+I used [OpenAI Codex](https://developers.openai.com/learn/codex) in the desktop
+app to diagnose the disabled key registration route, test deployed endpoints,
+and help the client use an existing key. Codex also compared the T4 and T5
+rubrics with the repository, ran the service tests, and rehearsed the client
+workflow with separate profiles in a disposable environment. The client code
+changes are attributed to Andrew Hsu and Codex in `client/naisa_client/cli.py`.
+Codex also added the alternative search tests in `GroupVenueSearchTest.java`
+and measured branch coverage with JaCoCo. The test class records its attribution.
+Codex ran the SpotBugs baseline, added test database regression cases, fixed
+findings, and verified the static analysis check that runs in CI.
+
+Prompt excerpts and summaries from this session:
+
+- The Cloud Run POST to `/clients` returned not found. Check if key issuance
+  being disabled explains that response.
+- Use a key supplied privately to test the other endpoints.
+- Diagnose why the commands in `client/README.md` fail, including the `plan`
+  command that reports `404 request.not_found`.
+- "I want to make sure we are covering everything in the rubric and that we have
+  a setup to efficiently demo to our project mentor."
+- "Can you create tests to reach the 80% branch coverage? Please follow strict
+  code quality standards"
+- "Can we complete the next step of the requirements for T4?"
+
+The Codex session recorded this cumulative snapshot at 20:40:47 UTC on December
+7, 2026. Input includes cached input. Output includes reasoning tokens. The
+count covers this session through that event.
+
+```text
+input_tokens            20,708,999
+cached_input_tokens     20,374,528
+cache_write_input_tokens         0
+output_tokens               67,089
+reasoning_output_tokens     26,213
+total_tokens            20,776,088
+```

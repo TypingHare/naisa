@@ -3,3 +3,60 @@
 > This repository contains the team project for the **COMS 4156 Advanced
 > Software Engineering** course at Columbia University. Team members include
 > James Chen, Vincent Lai, Andrew Hsu, and Emily Wang.
+
+## Run and test
+
+- [Client setup, mentor demo, and end-to-end checks](client/README.md)
+- [API contracts and test documentation](docs/server/README.md)
+- [Cloud Run and PostgreSQL deployment](docs/server/deployment.md)
+- [GitHub Issues](https://github.com/TypingHare/naisa/issues)
+- [Second iteration AI usage](submissions/t4/AI-usage.md)
+- [Second iteration test and style reports](submissions/t4/reports/README.md)
+
+The [CI workflow](.github/workflows/ci.yml) runs on pull requests and `v*`
+release tag pushes. It uses Java 21 and PostgreSQL 17, builds and starts the
+packaged service, checks `/v1/health` and `/v1/clients`, then runs unit and
+integration tests. To run the same checks locally, configure
+[test PostgreSQL](docs/server/database.md) and run these commands from
+`server/`.
+
+```sh
+./mvnw -DskipTests package
+make lint
+make spotbugs-new-findings
+make test
+make coverage
+```
+
+The style checks use Checkstyle with `server/.checkstyle.xml` and PMD with
+`server/.pmd/ruleset.xml`. The static analysis check uses SpotBugs.
+[Static analysis setup](docs/server/development.md#static-bug-analysis)
+
+JaCoCo writes the full test report to `server/target/site/jacoco/index.html`.
+
+## Changes from the proposal
+
+- Venue search takes coordinates and requires each player to be within the
+  distance limit. A group can use the same search as a single player. The
+  service checks opening hours. Court bookings and live availability are outside
+  the service's data model.
+- Search returns an empty list when nothing matches. The alternatives endpoint
+  lets clients select which constraints can change before they get suggestions.
+- Venue details use a venue ID because names can refer to multiple venues.
+- Comparison uses the current time and gives separate rankings for distance,
+  price, and crowd level. The client `plan` command provides a combined score
+  with weights that the user can choose.
+- Crowd reports use the database time and keep each submission. Crowd status
+  counts only the latest eligible report per client and user. It returns
+  `UNKNOWN` when there are no recent reports. The service does not calculate
+  historical estimates or confidence scores.
+- The final service also accepts venue submissions and venue reviews.
+
+## Third-party code
+
+The
+[Apache Maven Wrapper](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4)
+provides `server/mvnw`, `server/mvnw.cmd`, and the wrapper configuration in
+`server/.mvn/wrapper/`. Maven and pip install the declared dependencies from
+[`server/pom.xml`](server/pom.xml) and
+[`client/requirements.txt`](client/requirements.txt).

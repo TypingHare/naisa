@@ -13,6 +13,8 @@ libraries and CLI tools), components (e.g., layers and utilities), communication
 
 ## Endpoint documentation
 
+- `GET /v1/health` returns `204 No Content` if the service responds. It takes no
+  parameters or key and performs no database query.
 - [Issue API key](./endpoints/issue-key.md)
 - [Search venues](./endpoints/search-venues.md)
 - [Search alternative venues](./endpoints/search-alternatives.md)
@@ -25,6 +27,9 @@ libraries and CLI tools), components (e.g., layers and utilities), communication
 
 ## Testing documentation
 
+- [Compare venues equivalence partitions](./testing/compare-venues.md)
+- [Crowd report equivalence partitions](./testing/report-crowd.md)
+- [Crowd status equivalence partitions](./testing/get-crowd-status.md)
 - [Create venue equivalence partitions](./testing/create-venue.md)
 - [Venue reviews equivalence partitions](./testing/rate-venue.md)
 - [Database constraints and seeders](./testing/database-and-seeders.md)
