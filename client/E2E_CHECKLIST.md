@@ -1,12 +1,33 @@
 # Venue Finder end-to-end checklist
 
-Run these steps against the cloud service before each demo or release. Record
-the date, tester, commit, and result of each step. Steps 1–9 run on one machine;
-step 10 needs two machines.
+For a new run, follow the
+[repeatable checks](README.md#repeatable-end-to-end-checks) and the
+[two-laptop demo](README.md#five-minute-mentor-demo). Cloud Run requires an
+existing key for each profile. Record the date, tester, revision, and result.
 
 <!-- Authors: Emily Wang, Claude Code -->
 
-## Setup
+## Submission branch preflight
+
+On December 7, 2026, Codex ran these checks on `585bcbd` with the staged CLI
+cleanup (`cli.py` Git blob `b9000f0`).
+
+- Cloud Run accepted an existing key entered at the prompt. `health`, `show`,
+  `search`, `compare`, `plan`, and `crowd` worked. `plan` ranked three venues
+  for two players. Requesting a missing venue with `show` returned
+  `404 venue.not_found`.
+- All 22 client tests passed against disposable PostgreSQL. With key issuance
+  disabled on that same local service, concurrent reports from two clients using
+  the same user name counted separately. Clients got different review IDs, and a
+  third profile ran the mentor commands.
+- The live two-laptop rehearsal and the actual mentor drive are still pending.
+
+## Earlier Cloud Run checklist
+
+The setup, commands, and results below record the earlier run with the client
+revision listed under [Last run](#last-run).
+
+### Setup
 
 ```sh
 cd client && source .venv/bin/activate
@@ -15,7 +36,7 @@ export NAISA_CLIENT_HOME=$(mktemp -d)   # start with no saved keys
 alias naisa="python -m naisa_client"
 ```
 
-## Steps
+### Steps
 
 | #   | Command                                                                                                                                             | Expected outcome                                                                                      | Pass?   |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------- |
@@ -33,7 +54,7 @@ alias naisa="python -m naisa_client"
 | 9d  | `naisa --profile a search --at abc --sport 1 --date 2027-06-01 --time 18:00 --max-km 2`                                                             | Rejected by the client: `expected LAT,LON`                                                            | Pass    |
 | 10  | On **two laptops**, each with a fresh `NAISA_CLIENT_HOME`, run `naisa register` at the same time, then `naisa --user alice report <V> busy` on both | Different client IDs; `naisa crowd <V>` on either laptop shows the two new reports counted separately | Blocked |
 
-## Seeded-data steps (optional)
+### Seeded-data steps (optional)
 
 Use a location and sport that exist in the cloud database.
 
@@ -48,7 +69,7 @@ Use a location and sport that exist in the cloud database.
 | 17  | Step 14 with `--indoor`                                                                            | Only venues with `INDOOR yes` are listed                     | Pass  |
 | 18  | Step 14 with `--max-km 0.01`                                                                       | `No venues are within reach of every member ...`             | Pass  |
 
-## Last run
+### Last run
 
 - **Date:** Dec. 7, 2026
 - **Tester:** Emily Wang

@@ -10,6 +10,18 @@ and ranks them by distance, price, and crowd.
 
 ## Commands
 
+After [setup](#build-and-run), run `python -m naisa_client` followed by one
+command from the table and its arguments. Add `--help` after any command to see
+what it takes. For Cloud Run,
+[set up the `cloud` profile](#connect-to-the-cloud-service) before running
+commands that need a key.
+
+```sh
+python -m naisa_client health
+python -m naisa_client --profile cloud show 18
+python -m naisa_client plan --help
+```
+
 | Command     | What the user gets                                              | Endpoints                                                                    |
 | ----------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `plan`      | The best venues for a group, ranked by the client               | `GET /v1/venues`, then `GET /v1/venues/{id}/crowd-status` for each candidate |
@@ -126,8 +138,8 @@ Each running copy of Venue Finder is a separate **client instance**:
    use. For a service that disables key issuance, use `register --existing-key`.
    The client saves the key to `~/.naisa-client/<profile>.json` for that
    service.
-2. Every later request sends `Authorization: Bearer <apiKey>`. The service maps
-   the key to a client ID, so it knows which instance sent each request and
+2. Each protected request sends `Authorization: Bearer <apiKey>`. The service
+   maps the key to a client ID, so it knows which instance sent the request and
    which crowd reports, reviews, and venues came from which instance.
 3. Inside one instance, different people are told apart by `--user`, which is
    sent as `externalUserId`. The service identifies a reporter or reviewer by

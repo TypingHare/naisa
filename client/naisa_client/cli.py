@@ -140,11 +140,11 @@ def build_parser() -> argparse.ArgumentParser:
 # ----- Registration -----
 
 
-def ensure_registered(profile: Profile, api: NaisaApi, force: bool = False) -> Profile:
-    """Registers this instance once and saves its API key locally."""
+def ensure_registered(profile: Profile, api: NaisaApi, force: bool = False) -> bool:
+    """Sets the API key and returns whether the service issued a new one."""
     if profile.api_key and not force:
         api.api_key = profile.api_key
-        return profile
+        return False
     try:
         client = api.register()
     except ApiError as error:
@@ -159,7 +159,7 @@ def ensure_registered(profile: Profile, api: NaisaApi, force: bool = False) -> P
     path = save_profile(profile)
     api.api_key = profile.api_key
     print(f"Registered instance '{profile.name}' as client {profile.client_id} (saved to {path}).")
-    return profile
+    return True
 
 
 # ----- Output -----
@@ -253,9 +253,7 @@ def run_command(args: argparse.Namespace, profile: Profile, api: NaisaApi) -> No
             path = save_profile(profile)
             print(f"Saved the API key for instance '{profile.name}' to {path}.")
             return
-        already_registered = bool(profile.api_key) and not args.force
-        ensure_registered(profile, api, force=args.force)
-        if already_registered:
+        if not ensure_registered(profile, api, force=args.force):
             if profile.client_id is None:
                 print(f"Instance '{profile.name}' already has an API key.")
             else:
@@ -339,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         profile = load_profile(args.profile, args.base_url)
-        api = NaisaApi(args.base_url, profile.api_key)
+        api = NaisaApi(profile.base_url)
         run_command(args, profile, api)
     except ValueError as error:
         print(f"Error: {error}", file=sys.stderr)

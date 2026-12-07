@@ -49,8 +49,9 @@ offerings and hours to be added separately.
 
 ## Call-order constraints
 
-1. Call [`POST /v1/clients`](issue-key.md) first to obtain an API key, and
-   include `Authorization: Bearer <apiKey>` in this request.
+1. Include `Authorization: Bearer <apiKey>` in this request. Get a key from
+   [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key from
+   the database operator.
 2. Once this endpoint returns `data.id`, you can immediately query
    [`GET /v1/venues/{venueId}`](get-venue.md) or submit and list reviews via
    [`POST /v1/venues/{venueId}/reviews`](rate-venue.md) and
