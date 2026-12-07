@@ -7,12 +7,16 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -22,10 +26,13 @@ import org.springframework.http.HttpStatus;
 
 import com.naisa.exception.VenueException;
 import com.naisa.model.common.EarthCoordinate;
+import com.naisa.model.dto.SearchAlternativeVenuesRequest;
+import com.naisa.model.dto.SearchAlternativeVenuesRequest.SearchConstraint;
 import com.naisa.model.dto.SearchVenuesRequest;
 import com.naisa.model.entity.OpeningInterval;
 import com.naisa.model.entity.Venue;
 import com.naisa.model.entity.VenueSport;
+import com.naisa.model.vo.AlternativeVenueResponse;
 import com.naisa.model.vo.VenueSearchResultResponse;
 import com.naisa.repository.OpeningIntervalRepository;
 import com.naisa.repository.ReviewRepository;
@@ -221,14 +228,173 @@ class GroupVenueSearchTest {
     }
 
     /**
+     * Checks alternative searches for the same group and fixed clock as regular searches.
+     *
+     * @author Andrew Hsu, Codex
+     */
+    @Nested
+    class Alternatives {
+        private SearchAlternativeVenuesRequest alternativeRequest;
+
+        @BeforeEach
+        void setUpAlternativeRequest() {
+            alternativeRequest = Beans.create(SearchAlternativeVenuesRequest.class, it -> {
+                it.setCoordinates(request.getCoordinates());
+                it.setSportId(request.getSportId());
+                it.setDate(request.getDate());
+                it.setTime(request.getTime());
+                it.setMaxDistance(request.getMaxDistance());
+                it.setBudget(request.getBudget());
+            });
+        }
+
+        @Test
+        void keepsOriginalConstraintsAndExcludesVenuesWithoutHours() {
+            alternativeRequest.setAllowedChanges(Set.of(SearchConstraint.DATE));
+            final VenueSport openVenue = offering(1L, 40.00, -73.00);
+            mockOfferings(List.of(openVenue, offering(2L, 40.00, -73.00)));
+            when(openingIntervalRepository.findByVenueIdIn(List.of(1L, 2L))).thenReturn(
+                List.of(interval(openVenue, DayOfWeek.TUESDAY, LocalTime.NOON, LocalTime.of(13, 0)))
+            );
+
+            final var alternatives = venueSearchService.searchAlternatives(alternativeRequest);
+
+            assertThat(alternatives).singleElement().satisfies(alternative -> {
+                assertThat(alternative.getVenueSearchResult().getVenueId()).isEqualTo(1L);
+                assertThat(alternative.getDate()).isEqualTo(request.getDate());
+                assertThat(alternative.getTime()).isEqualTo(request.getTime());
+                assertThat(alternative.getMaxDistance()).isEqualTo(request.getMaxDistance());
+                assertThat(alternative.getBudget()).isEqualByComparingTo(request.getBudget());
+                assertThat(alternative.getNumChangedConstraint()).isZero();
+                assertThat(alternative.getDateTimeDifferenceInMinutes()).isZero();
+            });
+        }
+
+        @Test
+        void suggestsOnlyTheIncreasesRequiredForAnOpenVenue() {
+            alternativeRequest.setAllowedChanges(
+                Set.of(
+                    SearchConstraint.DATE,
+                    SearchConstraint.TIME,
+                    SearchConstraint.MAX_DISTANCE,
+                    SearchConstraint.BUDGET
+                )
+            );
+            final VenueSport offering = offering(1L, 40.04, -73.00);
+            offering.setPrice(new BigDecimal("27.50"));
+            mockOfferings(List.of(offering), new BigDecimal("40.00"));
+            when(openingIntervalRepository.findByVenueIdIn(List.of(1L))).thenReturn(
+                List.of(
+                    interval(
+                        offering,
+                        DayOfWeek.WEDNESDAY,
+                        LocalTime.of(13, 0),
+                        LocalTime.of(14, 0)
+                    )
+                )
+            );
+
+            final var alternatives = venueSearchService.searchAlternatives(alternativeRequest);
+
+            assertThat(alternatives).singleElement().satisfies(alternative -> {
+                assertThat(alternative.getVenueSearchResult().getVenueId()).isEqualTo(1L);
+                assertThat(alternative.getDate()).isEqualTo(request.getDate().plusDays(1));
+                assertThat(alternative.getTime()).isEqualTo(LocalTime.of(13, 0));
+                assertThat(alternative.getMaxDistance()).isCloseTo(4.447797, within(0.000001));
+                assertThat(alternative.getAverageDistance()).isCloseTo(3.335848, within(0.000001));
+                assertThat(alternative.getBudget()).isEqualByComparingTo("27.50");
+                assertThat(alternative.getNumChangedConstraint()).isEqualTo(4);
+                assertThat(alternative.getDateTimeDifferenceInMinutes()).isEqualTo(1500L);
+            });
+        }
+
+        @Test
+        void rejectsOfferingsOutsideTheExtendedRadius() {
+            alternativeRequest.setAllowedChanges(Set.of(SearchConstraint.MAX_DISTANCE));
+            mockOfferings(List.of(offering(1L, 40.08, -73.00)));
+
+            assertThatExceptionOfType(VenueException.class).isThrownBy(
+                () -> venueSearchService.searchAlternatives(alternativeRequest)
+            ).satisfies(exception -> {
+                assertThat(exception.getCode()).isEqualTo("venue.no_nearby_venues");
+                assertThat(exception.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+            });
+            verifyNoInteractions(openingIntervalRepository);
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "00:30, 00:30, 01:30, 02:30", "23:30, 21:30, 22:30, 23:30" })
+        void keepsTimeOnlySuggestionsOnTheRequestedDay(
+            final LocalTime requestedTime,
+            final LocalTime first,
+            final LocalTime second,
+            final LocalTime third
+        ) {
+            alternativeRequest.setAllowedChanges(Set.of(SearchConstraint.TIME));
+            alternativeRequest.setTime(requestedTime);
+            final LocalDate date = request.getDate();
+
+            final var suggestions = venueSearchService.suggestDateTimes(alternativeRequest);
+
+            assertThat(suggestions).containsExactly(
+                date.atTime(first),
+                date.atTime(second),
+                date.atTime(third)
+            );
+        }
+
+        @Test
+        void includesTheCurrentTimeAndOmitsEarlierSuggestions() {
+            alternativeRequest.setAllowedChanges(
+                Set.of(SearchConstraint.DATE, SearchConstraint.TIME)
+            );
+            alternativeRequest.setDate(NOW.toLocalDate());
+            alternativeRequest.setTime(NOW.toLocalTime());
+
+            final var suggestions = venueSearchService.suggestDateTimes(alternativeRequest);
+
+            assertThat(suggestions).hasSize(18).startsWith(NOW, NOW.plusHours(1), NOW.plusHours(2))
+                .endsWith(NOW.plusDays(3).plusHours(2)).allMatch(
+                    suggestion -> !suggestion.isBefore(NOW)
+                );
+        }
+
+        @Test
+        void ranksAndLimitsAlternatives() {
+            alternativeRequest.setAllowedChanges(Set.of(SearchConstraint.TIME));
+            mockOpenVenues(
+                List.of(
+                    offering(7L, 40.00, -73.00),
+                    offering(3L, 40.025, -73.00),
+                    offering(2L, 40.00, -73.00)
+                )
+            );
+
+            final var alternatives = venueSearchService.searchAlternatives(alternativeRequest);
+
+            assertThat(alternatives).extracting(
+                AlternativeVenueResponse::getDateTimeDifferenceInMinutes
+            ).containsExactly(0L, 0L, 0L, 60L, 60L, 60L, 60L, 60L, 60L, 120L);
+            assertThat(alternatives.subList(0, 3)).extracting(
+                alternative -> alternative.getVenueSearchResult().getVenueId()
+            ).containsExactly(2L, 7L, 3L);
+        }
+    }
+
+    /**
      * Supplies repository results already filtered by sport and budget.
      *
      * @author Andrew Hsu, Codex
      */
     private void mockOfferings(final List<VenueSport> offerings) {
+        mockOfferings(offerings, request.getBudget());
+    }
+
+    private void mockOfferings(final List<VenueSport> offerings, final BigDecimal budget) {
         when(sportRepository.existsById(SPORT_ID)).thenReturn(true);
-        when(venueSportRepository.findBySportIdAndPriceLessThanEqual(SPORT_ID, request.getBudget()))
-            .thenReturn(offerings);
+        when(venueSportRepository.findBySportIdAndPriceLessThanEqual(SPORT_ID, budget)).thenReturn(
+            offerings
+        );
     }
 
     /**
@@ -242,14 +408,30 @@ class GroupVenueSearchTest {
             openingIntervalRepository.findByVenueIdIn(
                 offerings.stream().map(offering -> offering.getVenue().getId()).toList()
             )
-        ).thenReturn(offerings.stream().map(offering -> {
-            final OpeningInterval interval = new OpeningInterval();
-            interval.setVenue(offering.getVenue());
-            interval.setDayOfWeek(DayOfWeek.TUESDAY);
-            interval.setOpensAt(LocalTime.of(9, 0));
-            interval.setClosesAt(LocalTime.of(17, 0));
-            return interval;
-        }).toList());
+        ).thenReturn(
+            offerings.stream().map(
+                offering -> interval(
+                    offering,
+                    DayOfWeek.TUESDAY,
+                    LocalTime.of(9, 0),
+                    LocalTime.of(17, 0)
+                )
+            ).toList()
+        );
+    }
+
+    private static OpeningInterval interval(
+        final VenueSport offering,
+        final DayOfWeek day,
+        final LocalTime opens,
+        final LocalTime closes
+    ) {
+        return Beans.create(OpeningInterval.class, it -> {
+            it.setVenue(offering.getVenue());
+            it.setDayOfWeek(day);
+            it.setOpensAt(opens);
+            it.setClosesAt(closes);
+        });
     }
 
     /**
