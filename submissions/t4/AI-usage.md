@@ -110,7 +110,7 @@ Code and documents that Claude Code generated or refined are marked with
 in the client's Python and Markdown files, following
 [the team's convention](../../docs/server/development.md).
 
-### Nov. 29 – Dec. 5, 2026: Client, integration tests, and documentation
+### Nov. 29 – Dec. 7, 2026: Client, integration tests, and documentation
 
 - **Venue Finder client (PRs #105 and #106).** A CLI client that ranks venues
   for a group using our search and crowd-status endpoints. Claude Code refined
@@ -124,18 +124,44 @@ in the client's Python and Markdown files, following
   were added for them.
 - **Compare venues API doc (PR #108).** Updated the response fields in
   `compare-venues.md` to match the code.
+- **Cloud end-to-end run.** Ran the client against the cloud service with two
+  client instances and recorded the results in `client/E2E_CHECKLIST.md`.
+
+### Prompts
+
+Representative prompts, grouped by task:
+
+- Client
+    - "Plan the design of the client, then write its directory structure and
+      code."
+    - "Check whether the CLI meets the T4 client requirements."
+- Tests
+    - "Review the codebase and find the simplest way to write integration tests
+      for Ops 5–7."
+    - "Write unit tests for the crowd status calculation and the crowd level
+      scores."
+    - "Write the equivalence partition documents for Ops 5–7."
+- Compare Venues logic
+    - "Compare Venues does not rank the three dimensions together. Distance,
+      price, and crowd level are each ranked separately."
+    - "If Compare Venues used `crowdLevelScore` after averaging, wouldn't every
+      venue get the same value? Check how Op 5 uses the Op 7 calculation."
+    - "Update `compare-venues.md` to match the implementation."
+- Cloud testing
+    - "Run the client's `compare`, `plan`, and `report` commands against the
+      cloud service, then fill in the E2E checklist."
 
 ### Token usage
 
 Claude Code token counts for the period above, summed from the local session log
-on Dec. 5, 2026 at 03:09 UTC. Cache reads and writes are included in the input
+on Dec. 7, 2026 at 21:09 UTC. Cache reads and writes are included in the input
 total. The log is one long conversation, so the cache read count is high.
 
 ```text
-input_tokens                : 1041
-cache_creation_input_tokens : 2690946
-cache_read_input_tokens     : 109295508
-total_input_tokens          : 111987495
-output_tokens               : 395876
-total_tokens                : 112383371
+input_tokens                : 1225
+cache_creation_input_tokens : 3012416
+cache_read_input_tokens     : 118509485
+total_input_tokens          : 121523126
+output_tokens               : 450661
+total_tokens                : 121973787
 ```
