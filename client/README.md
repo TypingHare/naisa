@@ -74,21 +74,50 @@ export NAISA_BASE_URL=http://localhost:8080
 python -m naisa_client health
 ```
 
-## Example session
+### API keys on the cloud service
+
+Our cloud deployment turns off `POST /v1/clients`, so random visitors cannot
+create API keys. There, `register` fails, and every command except `health`
+needs a key that the team gives you. Save it as a profile, one file per
+instance:
 
 ```sh
-# Two players near Columbia want basketball (sport 1) tomorrow at 18:30.
-python -m naisa_client plan --sport 1 --date 2026-12-05 --time 18:30 \
-    --at 40.8075,-73.9626 --at 40.8100,-73.9500 --max-km 3
+mkdir -p ~/.naisa-client
+cat > ~/.naisa-client/default.json <<'JSON'
+{
+  "base_url": "https://naisa-api-573131169487.us-east4.run.app",
+  "client_id": <client ID>,
+  "api_key": "<API key>"
+}
+JSON
+chmod 600 ~/.naisa-client/default.json
+```
 
-# Same, but indoor only and as quiet as possible.
-python -m naisa_client plan --sport 1 --date 2026-12-05 --time 18:30 \
-    --at 40.8075,-73.9626 --at 40.8100,-73.9500 --max-km 3 --indoor --prefer quiet
+`base_url` must match the URL the client uses exactly, with no trailing `/`. For
+a second instance, save another key as `~/.naisa-client/<name>.json` and pass
+`--profile <name>`. `whoami` shows which client ID a profile uses. On a local
+service with key issuing turned on, `register` does this for you.
 
-python -m naisa_client show 101
-python -m naisa_client compare 101 102 103 --sport 1 --at 40.8075,-73.9626
-python -m naisa_client --user alice report 101 busy --sport 1
-python -m naisa_client --user alice review 101 5 "Great lights, fair price." --sport 1
+## Example session
+
+These commands use venues and sports in the cloud database. Basketball is sport
+3, and venues 2, 7, and 18 are Bronx parks that offer it.
+
+```sh
+# Two players in the Bronx want basketball (sport 3) at 18:00 on Dec. 10.
+python -m naisa_client plan --sport 3 --date 2026-12-10 --time 18:00 \
+    --at 40.8400,-73.9000 --at 40.8300,-73.9200 --max-km 3
+
+# Same, but as quiet as possible and no busier than MODERATE.
+python -m naisa_client plan --sport 3 --date 2026-12-10 --time 18:00 \
+    --at 40.8400,-73.9000 --at 40.8300,-73.9200 --max-km 3 \
+    --prefer quiet --max-crowd moderate
+
+python -m naisa_client show 7
+python -m naisa_client compare 2 7 18 --sport 3 --at 40.8400,-73.9000
+python -m naisa_client crowd 7 --sport 3
+python -m naisa_client --user alice report 7 busy --sport 3
+python -m naisa_client --user alice review 7 5 "Good courts." --sport 3
 ```
 
 The service has no endpoint that lists sports, so sport IDs come from
@@ -100,8 +129,10 @@ so the client always sends one; the default is `--budget 1000`.
 Each running copy of Venue Finder is a separate **client instance**:
 
 1. On first use, an instance calls `POST /v1/clients` and receives its own API
-   key. The key is saved locally in `~/.naisa-client/<profile>.json` (readable
-   only by the current user).
+   key (on our cloud deployment, the team gives out keys instead; see
+   [API keys on the cloud service](#api-keys-on-the-cloud-service)). The key is
+   saved locally in `~/.naisa-client/<profile>.json` (readable only by the
+   current user).
 2. Every later request sends `Authorization: Bearer <apiKey>`. The service maps
    the key to a client ID, so it knows which instance sent each request and
    which crowd reports, reviews, and venues came from which instance.
@@ -130,7 +161,9 @@ python -m pytest tests -v
   instances, create a fresh venue, and check crowd reports, reviews,
   per-instance separation, and invalid inputs. To also test search and compare
   against existing venues, set `NAISA_E2E_SPORT_ID`, `NAISA_E2E_LAT`, and
-  `NAISA_E2E_LON`. Each run creates one new venue.
+  `NAISA_E2E_LON` (for example `3`, `40.84`, and `-73.90`). Each run creates one
+  new venue. Because they register new instances, they need a service with
+  `POST /v1/clients` turned on.
 
 The manual checklist, including `plan` and the two-machine test, is in
 [`E2E_CHECKLIST.md`](E2E_CHECKLIST.md).
