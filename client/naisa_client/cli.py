@@ -3,7 +3,7 @@
 Workflow: plan (search + crowd + ranking) or search -> show -> compare
 -> check the crowd -> report the crowd on arrival -> leave a review.
 
-Authors: Emily Wang, Claude Code
+Authors: Emily Wang, Claude Code, Andrew Hsu, Codex
 """
 
 from __future__ import annotations
@@ -63,7 +63,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     register = commands.add_parser("register", help="get an API key for this instance")
-    register.add_argument("--force", action="store_true", help="replace the saved key")
+    key_source = register.add_mutually_exclusive_group()
+    key_source.add_argument("--force", action="store_true", help="request a new key")
+    key_source.add_argument(
+        "--existing-key", action="store_true", help="prompt for an existing API key"
+    )
 
     commands.add_parser("whoami", help="show this instance's profile")
     commands.add_parser("health", help="check that the service is reachable")
@@ -141,7 +145,15 @@ def ensure_registered(profile: Profile, api: NaisaApi, force: bool = False) -> P
     if profile.api_key and not force:
         api.api_key = profile.api_key
         return profile
-    client = api.register()
+    try:
+        client = api.register()
+    except ApiError as error:
+        if error.status == 404:
+            raise ApiError(
+                error.status, error.error_code,
+                "Key registration is unavailable. Run 'register --existing-key' with your API key.",
+            ) from error
+        raise
     profile.client_id = client.get("id")
     profile.api_key = client.get("apiKey")
     path = save_profile(profile)
@@ -232,10 +244,22 @@ def run_command(args: argparse.Namespace, profile: Profile, api: NaisaApi) -> No
         return
 
     if command == "register":
+        if args.existing_key:
+            key = getpass.getpass("Existing API key: ").strip()
+            if not key:
+                raise ValueError("Enter an API key.")
+            profile.api_key = key
+            profile.client_id = None
+            path = save_profile(profile)
+            print(f"Saved the API key for instance '{profile.name}' to {path}.")
+            return
         already_registered = bool(profile.api_key) and not args.force
         ensure_registered(profile, api, force=args.force)
         if already_registered:
-            print(f"Instance '{profile.name}' is already client {profile.client_id}.")
+            if profile.client_id is None:
+                print(f"Instance '{profile.name}' already has an API key.")
+            else:
+                print(f"Instance '{profile.name}' is already client {profile.client_id}.")
         return
 
     if command == "whoami":
@@ -315,17 +339,18 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         profile = load_profile(args.profile, args.base_url)
+        api = NaisaApi(args.base_url, profile.api_key)
+        run_command(args, profile, api)
     except ValueError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
-    api = NaisaApi(args.base_url, profile.api_key)
-
-    try:
-        run_command(args, profile, api)
     except ApiError as error:
         print(f"Error: {error}", file=sys.stderr)
         if error.error_code == "client.invalid_api_key":
-            print("Hint: the service no longer knows this key; run 'register --force'.",
-                  file=sys.stderr)
+            print(
+                "Use 'register --existing-key' to replace this key, or use 'register --force' "
+                "if the service issues keys.",
+                file=sys.stderr,
+            )
         return 1
     return 0
