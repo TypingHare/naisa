@@ -50,47 +50,49 @@ window.
 - **Tool:** Google Antigravity / Gemini (`Gemini 4 Neon`), accessed via
   [Google Antigravity](https://antigravity.google/).
 - **Purpose:**
-  1. Added API integration tests for `POST /v1/venues`,
-     `POST /v1/venues/{venueId}/reviews`, and
-     `GET /v1/venues/{venueId}/reviews` (`VenueSubmissionIntegrationTest`), and
-     removed duplicated review integration tests from `VenueIntegrationTest`.
-  2. Completed unit, database-constraint/query, and seeder persistence tests in
-     `VenueSubmissionServiceTest`, `DatabaseRepositoryTest`, and
-     `DatabaseSeederTest` without adding redundant helper methods.
-  3. Updated endpoint documentation (`docs/server/endpoints/create-venue.md`,
-     `docs/server/endpoints/rate-venue.md`) with call-order constraints and
-     per-endpoint error scopes, and documented equivalence partitions in
-     `docs/server/testing/`.
-  4. Configured SpotBugs (`spotbugs-maven-plugin`) and a dedicated PMD
-     bug-finding ruleset (`server/.pmd/bug-ruleset.xml`) on a separate branch
-     (`Vincent/static-analysis`) with setup instructions in
-     `docs/server/static-analysis.md`.
+    1. Added API integration tests for `POST /v1/venues`,
+       `POST /v1/venues/{venueId}/reviews`, and
+       `GET /v1/venues/{venueId}/reviews` (`VenueSubmissionIntegrationTest`),
+       and removed duplicated review integration tests from
+       `VenueIntegrationTest`.
+    2. Completed unit, database-constraint/query, and seeder persistence tests
+       in `VenueSubmissionServiceTest`, `DatabaseRepositoryTest`, and
+       `DatabaseSeederTest` without adding redundant helper methods.
+    3. Updated endpoint documentation (`docs/server/endpoints/create-venue.md`,
+       `docs/server/endpoints/rate-venue.md`) with call-order constraints and
+       per-endpoint error scopes, and documented equivalence partitions in
+       `docs/server/testing/`.
+    4. Configured SpotBugs (`spotbugs-maven-plugin`) and a dedicated PMD
+       bug-finding ruleset (`server/.pmd/bug-ruleset.xml`) on a separate branch
+       (`Vincent/static-analysis`) with setup instructions in
+       `docs/server/static-analysis.md`.
 - **Attribution:** Modified and created Java classes/methods carry
   `@author Vincent Lai, Gemini` while preserving prior contributors' tags.
 - **Prompts:**
 
-  > look at our iteration 2 requirements. Can you help me check what are we
-  > missing for full credit? Our service is a sports venue finder.
+    > look at our iteration 2 requirements. Can you help me check what are we
+    > missing for full credit? Our service is a sports venue finder.
 
-  > help me pull from remote repository. make sure to save my local updates as
-  > well. then, check if any updates are made to fill the rubric, and update the
-  > to-do list
+    > help me pull from remote repository. make sure to save my local updates as
+    > well. then, check if any updates are made to fill the rubric, and update
+    > the to-do list
 
-  > I want you to help me do the following:
-  > 1. add API testing for POST /v1/venues, GET /v1/venues/{venueID}/reviews,
-  >    and POST /v1/venues/{venueID}/reviews.
-  > 2. Document my new Operations 8 and 9, addVenue and rateVenue.
-  > 3. add a real bug-finder tool and document it.
-  > 4. I am responsible for the addVenue and rateVenue operations, as well as
-  >    the database structure and the database seeders. add appropriate and
-  >    necessary tests for them. please don't fill the codebase with redundant
-  >    functions. If two functions are different merely in the paramaters, just
-  >    write a general function and call this function with different
-  >    parameters.
-  > 5. Document my AI-usage in AI-usage.md
-  > 6. Remember for everything you changed we need to add mine and your @author
-  >    tags, so @author Vincent Lai, Gemini, and leave the other people's names
-  >    who have worked on the same piece of code.
+    > I want you to help me do the following:
+    >
+    > 1. add API testing for POST /v1/venues, GET /v1/venues/{venueID}/reviews,
+    >    and POST /v1/venues/{venueID}/reviews.
+    > 2. Document my new Operations 8 and 9, addVenue and rateVenue.
+    > 3. add a real bug-finder tool and document it.
+    > 4. I am responsible for the addVenue and rateVenue operations, as well as
+    >    the database structure and the database seeders. add appropriate and
+    >    necessary tests for them. please don't fill the codebase with redundant
+    >    functions. If two functions are different merely in the paramaters,
+    >    just write a general function and call this function with different
+    >    parameters.
+    > 5. Document my AI-usage in AI-usage.md
+    > 6. Remember for everything you changed we need to add mine and your
+    >    @author tags, so @author Vincent Lai, Gemini, and leave the other
+    >    people's names who have worked on the same piece of code.
 
 - **Token / quota usage:** Less than 1% of weekly $20 Google AI Pro Plan
 
@@ -164,4 +166,11 @@ cache_read_input_tokens     : 118509485
 total_input_tokens          : 121523126
 output_tokens               : 450661
 total_tokens                : 121973787
+```
+
+## Zhuojian (James) Chen
+
+```text
+total_input_tokens          : 32,000,000
+output_tokens               : 53,600
 ```
