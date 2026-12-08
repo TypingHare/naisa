@@ -53,6 +53,21 @@ Opening hours use the venue's time zone. Weekdays are uppercase names from
 next day; equal times represent 24 hours. Multiple intervals per day are allowed.
 The endpoint returns details even when the venue is closed.
 
+## Call-order constraints
+
+1. Include `Authorization: Bearer <apiKey>`. Get a key from
+   [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key from
+   the database operator.
+2. The target venue must already exist (for example, discovered via
+   [`GET /v1/venues`](search-venues.md) or created via
+   [`POST /v1/venues`](create-venue.md), after which it is immediately
+   retrievable).
+3. Returned `sports[].sportId` values can be used on sport-scoped endpoints
+   ([`GET /v1/venues/comparison`](compare-venues.md),
+   [`POST /v1/venues/{venueId}/crowd-reports`](report-crowd.md),
+   [`GET /v1/venues/{venueId}/crowd-status`](get-crowd-status.md), and
+   [`POST /v1/venues/{venueId}/reviews`](rate-venue.md)).
+
 ## Errors
 
 | Status | `errorCode` | Cause |

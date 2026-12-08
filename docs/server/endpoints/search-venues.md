@@ -65,6 +65,22 @@ have no guaranteed ordering. No matches returns `data: []` with the message
   duration of an activity are not checked.
 - Alternatives are available through a [separate endpoint](search-alternatives.md).
 
+## Call-order constraints
+
+1. Include `Authorization: Bearer <apiKey>`. Get a key from
+   [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key from
+   the database operator.
+2. `sportId` must already exist in `sports`, and matching venues must have
+   records in both `venue_sports` and `opening_intervals`. Venues created via
+   [`POST /v1/venues`](create-venue.md) do not appear in search results until
+   their sport offerings and opening hours are added.
+3. Returned `venueId` values feed directly into
+   [`GET /v1/venues/{venueId}`](get-venue.md),
+   [`GET /v1/venues/comparison`](compare-venues.md),
+   [`GET /v1/venues/{venueId}/crowd-status`](get-crowd-status.md), and
+   [`GET /v1/venues/{venueId}/reviews`](rate-venue.md). If `data` is empty,
+   follow up with [`GET /v1/venues/alternatives`](search-alternatives.md).
+
 ## Errors
 
 | Status | `errorCode` | Cause |

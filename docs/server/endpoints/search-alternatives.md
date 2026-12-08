@@ -73,6 +73,20 @@ If no offering fits both the permitted budget and distance, return HTTP 404. If
 offerings fit those limits but none are open at a suggested time, return HTTP
 200 with `data: []` and `No alternatives match the permitted changes.`
 
+## Call-order constraints
+
+1. Include `Authorization: Bearer <apiKey>`. Get a key from
+   [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key from
+   the database operator.
+2. Typically called after [`GET /v1/venues`](search-venues.md) returns no
+   matches, though it may also be called directly without an initial search.
+3. `sportId` must already exist in `sports`, and candidate venues must have
+   records in both `venue_sports` and `opening_intervals`.
+4. Returned `venueSearchResult.venueId` values feed directly into
+   [`GET /v1/venues/{venueId}`](get-venue.md),
+   [`GET /v1/venues/comparison`](compare-venues.md), and
+   [`GET /v1/venues/{venueId}/crowd-status`](get-crowd-status.md).
+
 ## Errors
 
 | Status | `errorCode`                 | Cause                                                             |
