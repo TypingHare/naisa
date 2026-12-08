@@ -62,11 +62,18 @@ and [`naisa_client/planner.py`](naisa_client/planner.py):
 
 ## Desktop GUI
 
-Launch the standard-library Tkinter desktop GUI with no extra dependencies:
+The desktop GUI requires Python with Tkinter support. If the import check
+reports that `_tkinter` is missing, install Tk support for your Python version.
+On macOS with Homebrew Python 3.15, run `brew install python-tk@3.15`.
+
+From `client/`, activate the virtual environment and check that Python can
+import Tkinter. Then launch the GUI.
 
 ```sh
+source .venv/bin/activate
+python -c 'import tkinter; print(tkinter.TkVersion)'
 python -m naisa_client gui
-# Or launch directly and run two simultaneous client instances:
+# Use separate profiles for two client instances.
 python -m naisa_client --profile laptop-a gui
 python -m naisa_client --profile laptop-b gui
 ```
