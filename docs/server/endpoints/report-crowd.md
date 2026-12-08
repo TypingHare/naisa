@@ -39,6 +39,19 @@ HTTP 201:
 {"message": "Crowd report created.", "data": {"id": 123}}
 ```
 
+## Call-order constraints
+
+1. Include `Authorization: Bearer <apiKey>`. Get a key from
+   [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key from
+   the database operator.
+2. The target venue must already exist (for example, created via
+   [`POST /v1/venues`](create-venue.md)).
+3. If `sportId` is supplied, the venue must already offer that sport in
+   `venue_sports`.
+4. Saved reports immediately affect
+   [`GET /v1/venues/{venueId}/crowd-status`](get-crowd-status.md) and
+   [`GET /v1/venues/comparison`](compare-venues.md) for the next 120 minutes.
+
 ## Errors
 
 | Status | `errorCode` | Cause |

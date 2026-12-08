@@ -28,12 +28,13 @@ import com.naisa.test.seed.DatabaseSeeder;
  * <p>
  * This configuration is used only when the {@code test} profile is active.
  *
- * @author James Chen, Codex
+ * @author James Chen, Codex, Andrew Hsu, Codex
  */
 @Configuration(proxyBeanMethods = false)
 @Profile("test")
 public class TestDatabaseConfiguration {
     private static final Logger LOGGER = LoggerFactory.getLogger(TestDatabaseConfiguration.class);
+    private static final String POSTGRES_JDBC_PREFIX = "jdbc:postgresql://";
 
     /**
      * Replaces Spring Boot's default Flyway startup behavior with database recreation and
@@ -52,7 +53,7 @@ public class TestDatabaseConfiguration {
      * If the port is missing from the database URL, it defaults to 5432.
      *
      * <p>
-     * It is assumed that the host is always {@code localhost} for test databases.
+     * The URL must identify a local PostgreSQL host and name a database.
      *
      * @param username   the PostgreSQL username, or a blank value to use the driver's default
      * @param properties the datasource properties containing the test database URL
@@ -65,14 +66,33 @@ public class TestDatabaseConfiguration {
         final DataSourceProperties properties
     ) {
         return flyway -> {
-            // Recreate the test database.
-            final URI uri = URI.create(properties.getUrl().substring("jdbc:".length()));
+            final String url = properties.getUrl();
+            if (url == null || !url.startsWith(POSTGRES_JDBC_PREFIX)) {
+                throw new IllegalArgumentException(
+                    "Set spring.datasource.url to a PostgreSQL JDBC URL."
+                );
+            }
+
+            final URI uri = URI.create(url.substring("jdbc:".length()));
+            final String host = uri.getHost();
+            if (!"localhost".equalsIgnoreCase(host) && !"127.0.0.1".equals(host) && !"[::1]".equals(
+                host
+            )) {
+                throw new IllegalArgumentException("Set spring.datasource.url to a loopback host.");
+            }
+            final String path = uri.getPath();
+            if (path == null || path.length() < 2) {
+                throw new IllegalArgumentException(
+                    "Include a database name in spring.datasource.url."
+                );
+            }
+
             final int port = uri.getPort();
-            final String databaseName = uri.getPath().substring(1);
             recreateDatabase(
                 username.isBlank() ? null : username,
+                host,
                 port == -1 ? 5432 : port,
-                databaseName
+                path.substring(1)
             );
 
             // Run migration files.
@@ -102,8 +122,7 @@ public class TestDatabaseConfiguration {
      * @param count   the number of entities requested from each database seeder
      * @param seeders the database seeders supplied by Spring
      * @return an application runner that invokes each seeder during startup
-     * @throws RuntimeException if any {@link DatabaseSeeder} subclass lacks a {@link Priority}
-     *                          annotation
+     * @throws IllegalStateException if a {@link DatabaseSeeder} subclass lacks {@link Priority}
      * @author James Chen, Codex
      */
     @Bean
@@ -116,7 +135,7 @@ public class TestDatabaseConfiguration {
             for (final DatabaseSeeder<?> seeder : seeders) {
                 final Class<?> seederClass = seeder.getClass();
                 if (seederClass.getAnnotation(Priority.class) == null) {
-                    throw new RuntimeException(
+                    throw new IllegalStateException(
                         String.format(
                             "Database seeder %s is not annotated by %s",
                             seederClass.getName(),
@@ -158,12 +177,13 @@ public class TestDatabaseConfiguration {
      * no-op.
      *
      * <p>
-     * The PostgreSQL server is assumed to run on {@code localhost}, and the database name must not
-     * contain double quotes. No password is supplied explicitly, allowing the driver to look it up
-     * in {@code .pgpass}. The entry must match the {@code postgres} maintenance database or use a
-     * wildcard for the database name.
+     * The maintenance connection uses the same loopback host and port as the test database. The
+     * driver quotes the database name as a SQL identifier and looks up the password in
+     * {@code .pgpass}. The entry must match {@code postgres} or use a wildcard for the database
+     * name.
      *
      * @param username     the PostgreSQL username, or {@code null} to use the driver's default
+     * @param host         the loopback host hosting the test database
      * @param port         the port on which the PostgreSQL server is listening
      * @param databaseName the name of the database
      * @throws IllegalStateException if connecting to PostgreSQL or recreating the database fails
@@ -171,20 +191,20 @@ public class TestDatabaseConfiguration {
      */
     private static void recreateDatabase(
         final String username,
+        final String host,
         final int port,
         final String databaseName
     ) {
         try (Connection connection = DriverManager.getConnection(
-            String.format("jdbc:postgresql://localhost:%d/postgres", port),
+            String.format("%s%s:%d/postgres", POSTGRES_JDBC_PREFIX, host, port),
             username,
             null
         ); Statement statement = connection.createStatement()) {
+            final String identifier = statement.enquoteIdentifier(databaseName, true);
             connection.setAutoCommit(true);
-            statement.executeUpdate(
-                String.format("DROP DATABASE IF EXISTS \"%s\" WITH (FORCE)", databaseName)
-            );
+            statement.executeUpdate("DROP DATABASE IF EXISTS " + identifier + " WITH (FORCE)");
             LOGGER.info("Dropped database {}", databaseName);
-            statement.executeUpdate(String.format("CREATE DATABASE \"%s\"", databaseName));
+            statement.executeUpdate("CREATE DATABASE " + identifier);
             LOGGER.info("Created database {}", databaseName);
         } catch (SQLException exception) {
             throw new IllegalStateException("Could not recreate the test database.", exception);

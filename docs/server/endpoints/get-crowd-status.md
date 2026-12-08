@@ -56,6 +56,21 @@ For example, equally recent venue-wide EMPTY and sport-specific BUSY reports
 from different reporters give `(0.5 * 0 + 1 * 3) / (0.5 + 1) = 2`, or MODERATE.
 `reportCount` and `latestReportAt` refer to the selected reports.
 
+## Call-order constraints
+
+1. Include `Authorization: Bearer <apiKey>`. Get a key from
+   [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key from
+   the database operator.
+2. The target venue must already exist (for example, via
+   [`GET /v1/venues`](search-venues.md) or
+   [`POST /v1/venues`](create-venue.md)).
+3. If `sportId` is supplied, the venue must already offer that sport in
+   `venue_sports`.
+4. This endpoint can be called before any crowd reports exist (returning
+   `source: "UNKNOWN"` and `reportCount: 0`); reports submitted via
+   [`POST /v1/venues/{venueId}/crowd-reports`](report-crowd.md) are reflected
+   immediately for 120 minutes.
+
 ## Errors
 
 | Status | `errorCode` | Cause |

@@ -4,8 +4,8 @@ This document explains, step by step, how to reproduce the server deployment on
 Google Cloud Platform (GCP).
 
 Cloud Run runs the Spring Boot API and provides the base URL, and the PostgreSQL
-database runs in a VM instance. Cloud Build provides easy continuous integration
-of our API service after each merge to `main` in the repo.
+database runs in a VM instance. Cloud Build deploys the API after each merge to
+`main`.
 
 Google Cloud commands should be run in **Cloud Shell** and can be accessed by
 clicking the terminal icon in the top right of the project's Google Cloud
@@ -222,10 +222,11 @@ gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
    **Containers → Variables & Secrets**, keep the container port at `8080` and
    add these settings:
 
-   - `SPRING_DATASOURCE_URL` = `jdbc:postgresql://10.150.0.10:5432/naisa`
-   - `SPRING_DATASOURCE_USERNAME` = `naisa`
-   - Under **Reference a secret**, set `SPRING_DATASOURCE_PASSWORD` to
-     `naisa-db-password`. Select version `1` for a newly created secret.
+    - `SPRING_DATASOURCE_URL` = `jdbc:postgresql://10.150.0.10:5432/naisa`
+    - `SPRING_DATASOURCE_USERNAME` = `naisa`
+    - `API_ISSUEKEYS_ON` = `false` to disable public key issuance.
+    - Under **Reference a secret**, set `SPRING_DATASOURCE_PASSWORD` to
+      `naisa-db-password`. Select version `1` for a newly created secret.
 
 6. Click **Create**. If the build or deploy fails, open and check the logs.
 
@@ -240,10 +241,36 @@ NAISA_API_BASE="$SERVICE_URL/v1"
 
 printf '%s\n' "$NAISA_API_BASE"
 curl -i "$NAISA_API_BASE/health"
-curl -i -X POST "$NAISA_API_BASE/clients"
 ```
 
-Check that the service was setup correctly. You should see `204 No Content` for
-health and `201 Created` for key issuance. The second request creates a client
-in PostgreSQL and returns its API key. That key can be used to test from a
-device outside of the GCP project.
+Expect `204 No Content`. This checks that the API responds. To check access to
+PostgreSQL, use a key from the database operator and run a read command such as
+`show` against an existing venue. Use the service URL without `/v1` for the
+Python client.
+[Client setup](../../client/README.md#connect-to-the-cloud-service)
+
+With `API_ISSUEKEYS_ON=false`, `POST /v1/clients` returns
+`404 request.not_found`. When issuance is enabled, a successful request creates
+a client in PostgreSQL and returns its key with `201 Created`.
+
+#### 7. Load the NYC venue catalog
+
+After Flyway creates the tables, use
+[the catalog seed](../../deploy/seed-nyc-venues.sql) to populate a database for
+the demo. The script loads NYC venues and sports, along with example prices and
+hours. It uses the existing database contents to avoid duplicates and preserve
+recorded prices and hours.
+
+From the repository root in Cloud Shell, use the deployment variables from step
+1 and stream the SQL to `psql` on the PostgreSQL VM.
+
+```bash
+gcloud compute ssh "$VM" --zone="$ZONE" --project="$PROJECT_ID" \
+  --tunnel-through-iap --ssh-flag=-T \
+  --command='sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d naisa' \
+  < deploy/seed-nyc-venues.sql
+```
+
+The script prints the venue count and the sport IDs. Use the IDs from the target
+database in client requests. This import runs after Flyway applies the schema
+migrations from `db/migration` during startup.

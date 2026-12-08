@@ -67,8 +67,9 @@ Once all feature PRs are merged into `main`:
         ../submissions/t4/reports/static-analysis/after/
     ```
 
-4. Add `./mvnw test-compile spotbugs:check` (and the PMD bug check) to
-   `.github/workflows/ci.yml` once the codebase is clean.
+4. Review remaining findings before updating the CI baseline. The T4 before
+   and after reports are in the
+   [submission evidence](../../submissions/t4/reports/README.md#static-bug-analysis).
 
 ## Excluded and disabled checks
 

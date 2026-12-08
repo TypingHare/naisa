@@ -42,7 +42,7 @@ import org.springframework.web.servlet.ModelAndView;
  * {@code preHandle} method and retrieving it in the {@code postHandle} method to calculate the
  * response time.
  *
- * @author James Chen
+ * @author James Chen, Andrew Hsu, Codex
  */
 @Component
 public class LoggingInterceptor implements HandlerInterceptor {
@@ -65,7 +65,7 @@ public class LoggingInterceptor implements HandlerInterceptor {
         if (logRequestAndResult && handler instanceof HandlerMethod method) {
             LOGGER.info(
                 "{} {} handled by {}:{}",
-                request.getMethod().toUpperCase(),
+                request.getMethod(),
                 request.getRequestURI(),
                 method.getBeanType().getSimpleName(),
                 method.getMethod().getName()
@@ -92,7 +92,7 @@ public class LoggingInterceptor implements HandlerInterceptor {
 
             LOGGER.info(
                 "{} {} handled in {} milliseconds",
-                request.getMethod().toUpperCase(),
+                request.getMethod(),
                 request.getRequestURI(),
                 String.valueOf(responseTime.toMillis())
             );

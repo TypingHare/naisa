@@ -85,6 +85,19 @@ The three ID lists rank the venues separately, each from lowest to highest:
 
 Ties are broken by the lower venue ID. No overall score is calculated.
 
+## Call-order constraints
+
+1. Include `Authorization: Bearer <apiKey>`. Get a key from
+   [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key from
+   the database operator.
+2. `sportId` and all 2–5 `venueIds` must already exist, and every requested
+   venue must offer that sport in `venue_sports` (typically discovered via
+   [`GET /v1/venues`](search-venues.md) or
+   [`GET /v1/venues/{venueId}`](get-venue.md)).
+3. Crowd rankings immediately reflect eligible reports submitted via
+   [`POST /v1/venues/{venueId}/crowd-reports`](report-crowd.md) within the
+   past 120 minutes.
+
 ## Errors
 
 | Status | `errorCode`                 | Cause                                                   |

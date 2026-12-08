@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -257,14 +258,16 @@ class VenueSearchTest {
     }
 
     /**
-     * Accepts a request exactly at the fixed current time.
+     * Accepts a request at or after the fixed current time.
      *
-     * @author Andrew Hsu, Codex, James Chen, Codex
+     * @author Andrew Hsu, Codex, James Chen, Codex, Andrew Hsu, Codex
      */
-    @Test
-    void acceptsCurrentTime() {
-        request.setDate(NOW.toLocalDate());
-        request.setTime(NOW.toLocalTime());
+    @ParameterizedTest
+    @ValueSource(longs = { 0, 1 })
+    void acceptsCurrentOrFutureTime(final long secondsAhead) {
+        final LocalDateTime requestedAt = NOW.plusSeconds(secondsAhead);
+        request.setDate(requestedAt.toLocalDate());
+        request.setTime(requestedAt.toLocalTime());
         mockOfferings(List.of());
 
         assertThat(venueSearchService.searchVenues(request)).isEmpty();
@@ -272,6 +275,27 @@ class VenueSearchTest {
             SPORT_ID,
             request.getBudget()
         );
+    }
+
+    /**
+     * Rejects a request just before the fixed current time before loading offerings.
+     *
+     * @author Andrew Hsu, Codex
+     */
+    @Test
+    void rejectsPastTime() {
+        final LocalDateTime requestedAt = NOW.minusSeconds(1);
+        request.setDate(requestedAt.toLocalDate());
+        request.setTime(requestedAt.toLocalTime());
+        when(sportRepository.existsById(SPORT_ID)).thenReturn(true);
+
+        assertThatExceptionOfType(VenueException.class).isThrownBy(
+            () -> venueSearchService.searchVenues(request)
+        ).satisfies(exception -> {
+            assertThat(exception.getCode()).isEqualTo("request.validation_failed");
+            assertThat(exception.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        });
+        verifyNoInteractions(venueSportRepository, openingIntervalRepository);
     }
 
     /**

@@ -5,7 +5,8 @@ import org.springframework.http.HttpStatus;
 /**
  * Describes business-rule failures encountered when searching, creating, or reviewing venues.
  *
- * @author Vincent Lai, Codex, Emily Wang, Codex, Andrew Hsu, Codex, James Chen
+ * @author Vincent Lai, Codex, Emily Wang, Codex, Andrew Hsu, Codex, James Chen, Vincent Lai,
+ *         Claude
  */
 public final class VenueException extends ServiceException {
     public static final VenueException REQUEST_IN_PAST = new VenueException(
@@ -48,6 +49,13 @@ public final class VenueException extends ServiceException {
         "sport.not_found",
         "Sport does not exist.",
         HttpStatus.NOT_FOUND
+    );
+
+    public static final VenueException INCOMPLETE_SPORT_OFFERING = new VenueException(
+        "request.validation_failed",
+        "sportId requires hourlyPrice and isIndoor; hourlyPrice, isIndoor, and hasLighting "
+            + "require sportId.",
+        HttpStatus.BAD_REQUEST
     );
 
     /**

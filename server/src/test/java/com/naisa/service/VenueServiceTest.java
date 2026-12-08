@@ -85,13 +85,13 @@ class VenueServiceTest {
         }
 
         /**
-         * Returns empty lists when either or both related record sets are absent.
+         * Returns each stored sport or opening interval and empty lists for absent records.
          *
-         * @author Andrew Hsu, Codex, James Chen, Codex
+         * @author Andrew Hsu, Codex, James Chen, Codex, Andrew Hsu, Codex
          */
         @ParameterizedTest
-        @CsvSource({ "true, false", "false, true", "true, true" })
-        void allowsMissingSportsOrHours(final boolean noSports, final boolean noHours) {
+        @CsvSource({ "false, false", "true, false", "false, true", "true, true" })
+        void mapsPresentOrMissingSportsAndHours(final boolean noSports, final boolean noHours) {
             when(venueRepository.findById(VENUE_ID)).thenReturn(Optional.of(venue));
             when(venueSportRepository.findByVenueId(VENUE_ID)).thenReturn(
                 noSports ? List.of() : List.of(offering(2L, "Basketball", "0.00", true))

@@ -61,7 +61,8 @@ them all:
 
 The `Makefile` provides several useful targets (commands). Run them with
 `make <target-name>` in the `server` workspace. Please ensure that GNU Make 3.8
-or later is installed in your environment. See the `Makefile` for additional targets.
+or later is installed in your environment. See the `Makefile` for additional
+targets.
 
 1. `make format`: Format all Java files using Spotless.
 2. `lint`: Run Checkstyle and PMD for linting. Run this command before making a
@@ -70,3 +71,13 @@ or later is installed in your environment. See the `Makefile` for additional tar
 4. `coverage`: Run JaCoCo and generate a coverage report.
 5. `start`: Start the service in the production environment.
 6. `run-test`: Start the service with the "test" profile active.
+
+#### Static bug analysis
+
+From `server/`, run `make static-analysis` to generate the full SpotBugs and
+PMD bug reports. Run `make spotbugs-new-findings` to check for findings outside
+the reviewed T4 baseline, as CI does. [Static analysis guide](static-analysis.md)
+
+See the
+[before and after reports](../../submissions/t4/reports/README.md#static-bug-analysis)
+for the fixes and the findings accepted in the baseline.

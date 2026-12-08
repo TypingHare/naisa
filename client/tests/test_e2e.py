@@ -1,7 +1,7 @@
 """End-to-end tests: the Venue Finder client against a running NAISA service.
 
-Run against the cloud deployment:
-    NAISA_BASE_URL=https://naisa-api-573131169487.us-east4.run.app python -m pytest tests -v
+Run against a disposable test service with key issuance enabled:
+    NAISA_BASE_URL=http://127.0.0.1:8080 python -m pytest tests -v
 
 Every run creates its own venue, so the tests do not depend on seed data,
 except the optional search/compare test, which needs NAISA_E2E_SPORT_ID,

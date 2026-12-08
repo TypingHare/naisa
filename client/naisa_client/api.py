@@ -4,7 +4,7 @@ The client only depends on the public API described in docs/server/endpoints.
 It shares no code with the service and never touches the service's database,
 so it works with any service that implements the same endpoints.
 
-Authors: Emily Wang, Claude Code
+Authors: Emily Wang, Claude Code, Vincent Lai, Gemini
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ class NaisaApi:
 
     # ----- Authenticated endpoints -----
 
-    def search_venues(
+    def _search_params(
         self,
         members: list[tuple[float, float]],
         sport_id: int,
@@ -61,8 +61,8 @@ class NaisaApi:
         time: str,
         max_distance_km: float,
         budget: float | None = None,
-    ) -> list[dict[str, Any]]:
-        """GET /v1/venues. One (latitude, longitude) pair per group member."""
+    ) -> dict[str, Any]:
+        """Builds shared query parameters for venue search and alternatives."""
         params: dict[str, Any] = {
             "sportId": sport_id,
             "date": date,
@@ -74,7 +74,35 @@ class NaisaApi:
             params[f"coordinates[{index}].longitude"] = longitude
         if budget is not None:
             params["budget"] = budget
+        return params
+
+    def search_venues(
+        self,
+        members: list[tuple[float, float]],
+        sport_id: int,
+        date: str,
+        time: str,
+        max_distance_km: float,
+        budget: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """GET /v1/venues. One (latitude, longitude) pair per group member."""
+        params = self._search_params(members, sport_id, date, time, max_distance_km, budget)
         return self._request("GET", "/v1/venues", params=params)
+
+    def search_alternatives(
+        self,
+        members: list[tuple[float, float]],
+        sport_id: int,
+        date: str,
+        time: str,
+        max_distance_km: float,
+        allowed_changes: list[str],
+        budget: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """GET /v1/venues/alternatives. Suggests relaxed matches when exact search is empty."""
+        params = self._search_params(members, sport_id, date, time, max_distance_km, budget)
+        params["allowedChanges"] = ",".join(allowed_changes)
+        return self._request("GET", "/v1/venues/alternatives", params=params)
 
     def get_venue(self, venue_id: int) -> dict[str, Any]:
         """GET /v1/venues/{venueId}."""
@@ -139,6 +167,10 @@ class NaisaApi:
         if sport_id is not None:
             body["sportId"] = sport_id
         return self._request("POST", f"/v1/venues/{venue_id}/reviews", body=body)
+
+    def get_reviews(self, venue_id: int) -> list[dict[str, Any]]:
+        """GET /v1/venues/{venueId}/reviews. Lists reviews across all clients."""
+        return self._request("GET", f"/v1/venues/{venue_id}/reviews")
 
     def create_venue(
         self,

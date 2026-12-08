@@ -29,6 +29,15 @@ Every issued API key is guaranteed to be unique within the database. Clients
 must include the issued API key in the `Authorization` header when making
 requests to other API endpoints that require authentication.
 
+## Call-order constraints
+
+1. No prior call or `Authorization` header is required. This endpoint is only
+   registered when `api.issue-keys.on=true`.
+2. Call this endpoint before calling any authenticated endpoint unless you
+   already hold an API key supplied by the database operator.
+3. The returned `data.apiKey` is immediately valid for subsequent requests
+   using `Authorization: Bearer <apiKey>`.
+
 ## Errors
 
 Since this endpoint requires no input parameters, no input validation is

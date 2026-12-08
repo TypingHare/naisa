@@ -27,8 +27,9 @@ has a null `comment`.
 
 ## Call-order constraints
 
-1. Call [`POST /v1/clients`](issue-key.md) first to obtain an API key, and
-   include `Authorization: Bearer <apiKey>` on both `POST` and `GET`.
+1. Include `Authorization: Bearer <apiKey>` on both `POST` and `GET`. Get a key
+   from [`POST /v1/clients`](issue-key.md) if issuance is enabled, or use a key
+   from the database operator.
 2. A venue must already exist (for example, created via
    [`POST /v1/venues`](create-venue.md)) before listing or submitting reviews
    for it.
