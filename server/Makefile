@@ -1,8 +1,8 @@
 MVN = ./mvnw
 
-.PHONY: all format lint run-unit-tests run-integration-tests test \
-	unit-coverage coverage start stop run-test download-sources clean \
-	run-stress-test
+.PHONY: all format lint spotbugs spotbugs-check pmd-bugs static-analysis \
+	run-unit-tests run-integration-tests test unit-coverage coverage start \
+	stop run-test download-sources clean run-stress-test
 
 # Alias for `run-test`.
 all: run-test
@@ -16,6 +16,23 @@ format:
 lint:
 	$(MVN) checkstyle:check
 	$(MVN) pmd:check -Dpmd.printFailingErrors=true
+
+# Run SpotBugs bug detection and generate XML/HTML reports without failing.
+spotbugs:
+	$(MVN) test-compile spotbugs:spotbugs
+
+# Run SpotBugs and fail if any bugs remain.
+spotbugs-check:
+	$(MVN) test-compile spotbugs:check
+
+# Run PMD with the dedicated bug-finding ruleset and generate target/pmd.xml.
+pmd-bugs:
+	$(MVN) pmd:pmd -Dpmd.rulesets=.pmd/bug-ruleset.xml
+
+# Run both bug-finding static analyzers and generate reports in target/.
+static-analysis:
+	$(MAKE) spotbugs
+	$(MAKE) pmd-bugs
 
 # Run unit tests, excluding suites tagged with `@Tag("integration")`.
 run-unit-tests:
