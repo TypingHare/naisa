@@ -3,7 +3,7 @@
 Workflow: plan (search + crowd + ranking) or search -> show -> compare
 -> check the crowd -> report the crowd on arrival -> leave a review.
 
-Authors: Emily Wang, Claude Code, Andrew Hsu, Codex
+Authors: Emily Wang, Claude Code, Andrew Hsu, Codex, Vincent Lai, Gemini
 """
 
 from __future__ import annotations
@@ -71,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("whoami", help="show this instance's profile")
     commands.add_parser("health", help="check that the service is reachable")
+    commands.add_parser("gui", help="launch the Pickup Squad Organizer desktop GUI")
 
     search = commands.add_parser("search", help="find venues for a group")
     search.add_argument(
@@ -241,6 +242,12 @@ def run_command(args: argparse.Namespace, profile: Profile, api: NaisaApi) -> No
     if command == "health":
         api.health()
         print(f"Service at {api.base_url} is up.")
+        return
+
+    if command == "gui":
+        from .gui import launch_gui
+
+        launch_gui(api.base_url, profile.name, args.user)
         return
 
     if command == "register":

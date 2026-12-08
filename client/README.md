@@ -1,12 +1,11 @@
 # Venue Finder — a NAISA client
 
-Venue Finder is a command-line client for the NAISA venue service. It helps a
-group of players pick a sports venue that works for everyone. Its main command,
-`plan`, combines several API calls with its own ranking logic: it searches for
-venues every member can reach, looks up how crowded each one is, filters them,
-and ranks them by distance, price, and crowd.
+Venue Finder is a command-line and desktop GUI client for the NAISA venue
+service. It helps a group of players organize recurring squads, track favorite
+courts, pick a sports venue that works for everyone, schedule pickup games
+with cost-split invites, and submit live crowd reports or reviews.
 
-<!-- Authors: Emily Wang, Claude Code -->
+<!-- Authors: Emily Wang, Claude Code, Vincent Lai, Gemini -->
 
 ## Commands
 
@@ -35,21 +34,45 @@ python -m naisa_client plan --help
 | `register`  | Saves an existing API key or requests a new one                 | `POST /v1/clients` for new keys                                              |
 | `whoami`    | Shows the local profile and a masked API key                    | None                                                                         |
 | `health`    | Checks that the service is reachable                            | `GET /v1/health`                                                             |
+| `gui`       | Launches the Pickup Squad Organizer Tkinter desktop GUI         | Multiple (same REST endpoints)                                               |
 
-### What `plan` does on top of the API
+### Client-owned features beyond a thin API frontend
 
-1. Searches for venues that every member can reach (`--at` once per member).
-2. Keeps the 15 nearest results and asks the service for the crowd at each one.
-3. Applies the user's filters: `--indoor`, `--lit` (drops venues known to have
-   no lights), and `--max-crowd LEVEL`.
-4. Scores each venue. Distance (for the farthest member), price, and crowd (0–4)
-   are each scaled to 0–1 and weighted by `--prefer`: `balanced` (0.4/0.3/0.3),
-   `close`, `cheap`, or `quiet` (0.7 on that factor). A venue with no recent
-   reports counts as MODERATE.
-5. Prints the best `--top` venues (default 3). Lower scores are better.
+On top of individual REST calls, Venue Finder manages its own local state and
+multi-endpoint decision logic in [`naisa_client/store.py`](naisa_client/store.py)
+and [`naisa_client/planner.py`](naisa_client/planner.py):
 
-The ranking code is in [`naisa_client/planner.py`](naisa_client/planner.py) and
-has its own unit tests.
+- **Saved Squads & Rosters:** Each profile stores recurring player rosters and
+  lat/lon coordinates locally (`~/.naisa-client/workspace_<profile>.json`), so a
+  group does not have to re-enter player coordinates for every outing.
+- **Fairness, Crowd, Review, and Cost-Split Ranking:** `plan` combines
+  `GET /v1/venues` with per-candidate `GET /v1/venues/{id}/crowd-status` and
+  `GET /v1/venues/{id}/reviews`, applies client-side filters (`--indoor`,
+  `--lit`, `--max-crowd`), penalizes lopsided member travel spread
+  (`max - min`), factors in star ratings, and calculates per-player cost split
+  for custom session durations.
+- **Automatic Alternatives Fallback:** When an exact search returns no matches,
+  the GUI planner automatically queries `GET /v1/venues/alternatives` and
+  annotates each relaxed candidate with the exact tradeoff (`time`, `maxKm`,
+  `budget`, or `date`).
+- **Scheduled Pickup Games & Bookmarked Favorites:** Users schedule chosen venues
+  into local outings, generate copy-ready group invites with cost splits,
+  bookmark favorite courts with private notes, and refresh live crowd status in
+  one click.
+
+## Desktop GUI
+
+Launch the standard-library Tkinter desktop GUI with no extra dependencies:
+
+```sh
+python -m naisa_client gui
+# Or launch directly and run two simultaneous client instances:
+python -m naisa_client --profile laptop-a gui
+python -m naisa_client --profile laptop-b gui
+```
+
+The GUI includes an **API Key...** setup dialog that supports both self-service
+registration (`POST /v1/clients`) and pasting a pre-provisioned Cloud Run key.
 
 ## Independence from the service
 
@@ -160,6 +183,9 @@ python -m pytest tests -v
 
 - [`tests/test_planner.py`](tests/test_planner.py): unit tests for the ranking
   logic. They always run and need no service.
+- [`tests/test_store_and_scoring.py`](tests/test_store_and_scoring.py): unit
+  tests for local squad/game/favorite persistence, invite formatting, travel
+  fairness spread, review-aware scoring, and new API client calls.
 - [`tests/test_e2e.py`](tests/test_e2e.py): end-to-end tests against a running
   test service with key issuance enabled. Set `NAISA_BASE_URL` to that service
   to run them. They register two instances, create a fresh venue, and check
