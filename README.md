@@ -9,7 +9,7 @@
 - [Client setup, mentor demo, and end-to-end checks](client/README.md)
 - [API contracts and test documentation](docs/server/README.md)
 - [Cloud Run and PostgreSQL deployment](docs/server/deployment.md)
-- [GitHub Issues](https://github.com/TypingHare/naisa/issues)
+- [Team task tracker (GitHub Issues)](https://github.com/TypingHare/naisa/issues)
 - [Second iteration AI usage](submissions/t4/AI-usage.md)
 - [Second iteration test and style reports](submissions/t4/reports/README.md)
 
@@ -36,20 +36,24 @@ JaCoCo writes the full test report to `server/target/site/jacoco/index.html`.
 
 ## Changes from the proposal
 
+See the [original proposal](submissions/t1/proposal.md).
+
 - Venue search takes coordinates and requires each player to be within the
   distance limit. A group can use the same search as a single player. The
-  service checks opening hours. Court bookings and live availability are outside
-  the service's data model.
+  service checks opening hours.
 - Search returns an empty list when nothing matches. The alternatives endpoint
   lets clients select which constraints can change before they get suggestions.
 - Venue details use a venue ID because names can refer to multiple venues.
-- Comparison uses the current time and gives separate rankings for distance,
-  price, and crowd level. The client `plan` command provides a combined score
-  with weights that the user can choose.
+- Comparison uses current opening status and recent crowd reports to help users
+  choose a venue for an immediate visit. For a future visit, search checks the
+  opening hours at the requested date and time. Comparison gives separate
+  rankings for distance, price, and crowd level. The client `plan` command gives
+  a combined score with weights that the user can choose.
 - Crowd reports use the database time and keep each submission. Crowd status
-  counts only the latest eligible report per client and user. It returns
-  `UNKNOWN` when there are no recent reports. The service does not calculate
-  historical estimates or confidence scores.
+  counts only the latest eligible report per client and user. This release omits
+  historical estimates and confidence scores because sparse reports can make
+  both misleading. The service gives the report count and the time of the most
+  recent report. It returns `UNKNOWN` when there are no eligible reports.
 - The final service also accepts venue submissions and venue reviews.
 
 ## Third-party code

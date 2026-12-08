@@ -233,8 +233,7 @@ naisa add-venue --name "NAISA Mentor Demo $(date +%Y%m%d-%H%M%S)" \
    `naisa --user demo-player review "$DEMO_VENUE" 3 "Limited seating"`. A gets
    the same review ID twice. B gets a different ID.
 5. **4:30-5:00.** Give the mentor the tagged source and the drive instructions
-   below. Let the mentor run the commands independently. Stay available for
-   questions after the five-minute demo.
+   below. Let the mentor run the commands independently.
 
 Tag the exact source shown on GitHub. The demo tag can differ from the T4
 submission tag. After the demo, one team member enters the date and approximate
