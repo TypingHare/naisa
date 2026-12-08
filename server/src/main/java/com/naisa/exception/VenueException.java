@@ -5,8 +5,7 @@ import org.springframework.http.HttpStatus;
 /**
  * Describes business-rule failures encountered when searching, creating, or reviewing venues.
  *
- * @author Vincent Lai, Codex, Emily Wang, Codex, Andrew Hsu, Codex, James Chen, Vincent Lai,
- *         Claude
+ * @author Vincent Lai, Codex, Emily Wang, Codex, Andrew Hsu, Codex, James Chen, Vincent Lai, Claude
  */
 public final class VenueException extends ServiceException {
     public static final VenueException REQUEST_IN_PAST = new VenueException(

@@ -326,9 +326,8 @@ public class VenueService {
      *
      * <p>
      * Each successful call creates a new venue. Matching names or addresses are not treated as
-     * duplicates. When the request names a sport, the venue and its sport offering are saved in
-     * one transaction, so a failure leaves neither behind. Opening intervals are populated
-     * separately.
+     * duplicates. When the request names a sport, the venue and its sport offering are saved in one
+     * transaction, so a failure leaves neither behind. Opening intervals are populated separately.
      *
      * @param client  authenticated client submitting the venue
      * @param request validated venue information, optionally with one sport offering
@@ -348,8 +347,7 @@ public class VenueService {
         if (!hasConsistentSportOffering(request)) {
             throw VenueException.INCOMPLETE_SPORT_OFFERING.clone();
         }
-        final Sport sport = sportId == null
-            ? null
+        final Sport sport = sportId == null ? null
             : sportRepository.findById(sportId).orElseThrow(VenueException.SPORT_NOT_FOUND::clone);
 
         final Venue venue = venueRepository.saveAndFlush(Beans.create(Venue.class, (it) -> {
@@ -383,8 +381,8 @@ public class VenueService {
      */
     private static boolean hasConsistentSportOffering(final CreateVenueRequest request) {
         if (request.getSportId() == null) {
-            return request.getHourlyPrice() == null && request.getIsIndoor() == null
-                && request.getHasLighting() == null;
+            return request.getHourlyPrice() == null && request.getIsIndoor() == null && request
+                .getHasLighting() == null;
         }
         return request.getHourlyPrice() != null && request.getIsIndoor() != null;
     }

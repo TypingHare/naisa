@@ -144,7 +144,7 @@
 </file>
 <file name="server/src/test/java/com/naisa/integration/VenueIntegrationTest.java">
 </file>
-<file name="server/src/test/java/com/naisa/integration/VenueSubmissionIntegrationTest.java">
+<file name="server/src/test/java/com/naisa/integration/CreateVenueIntegrationTest.java">
 </file>
 <file name="server/src/test/java/com/naisa/integration/ApiAuthorizationTest.java">
 </file>
@@ -159,6 +159,8 @@
 <file name="server/src/test/java/com/naisa/integration/constant/Routes.java">
 </file>
 <file name="server/src/test/java/com/naisa/integration/IntegrationTest.java">
+</file>
+<file name="server/src/test/java/com/naisa/integration/VenueReviewIntegrationTest.java">
 </file>
 <file name="server/src/test/java/com/naisa/service/VenueServiceTest.java">
 </file>

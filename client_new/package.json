@@ -1,0 +1,31 @@
+{
+  "name": "naisa-client",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "bun --bun next dev --hostname 127.0.0.1",
+    "build": "bun --bun next build",
+    "start": "bun --bun next start --hostname 127.0.0.1",
+    "typecheck": "next typegen && tsc --noEmit",
+    "cli": "bun run cli.ts"
+  },
+  "dependencies": {
+    "@emotion/cache": "^11",
+    "@emotion/react": "^11",
+    "@emotion/styled": "^11",
+    "@fontsource-variable/dm-sans": "^5",
+    "@mui/material": "^7",
+    "@mui/material-nextjs": "^7",
+    "lucide-react": "^0.563",
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/bun": "^1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  }
+}
