@@ -54,7 +54,10 @@ See the [original proposal](submissions/t1/proposal.md).
   historical estimates and confidence scores because sparse reports can make
   both misleading. The service gives the report count and the time of the most
   recent report. It returns `UNKNOWN` when there are no eligible reports.
-- The final service also accepts venue submissions and venue reviews.
+- The final service also accepts venue submissions and venue reviews. The
+  documentation for them can be found
+  [here](docs/server/endpoints/rate-venue.md) and
+  [here](docs/server/endpoints/create-venue.md).
 
 ## Third-party code
 
