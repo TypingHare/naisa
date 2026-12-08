@@ -50,21 +50,22 @@ window.
 - **Tool:** Google Antigravity / Gemini (`Gemini 4 Neon`), accessed via
   [Google Antigravity](https://antigravity.google/).
 - **Purpose:**
-  1. Added API integration tests for `POST /v1/venues`,
-     `POST /v1/venues/{venueId}/reviews`, and
-     `GET /v1/venues/{venueId}/reviews` (`VenueSubmissionIntegrationTest`), and
-     removed duplicated review integration tests from `VenueIntegrationTest`.
-  2. Completed unit, database-constraint/query, and seeder persistence tests in
-     `VenueSubmissionServiceTest`, `DatabaseRepositoryTest`, and
-     `DatabaseSeederTest` without adding redundant helper methods.
-  3. Updated endpoint documentation (`docs/server/endpoints/create-venue.md`,
-     `docs/server/endpoints/rate-venue.md`) with call-order constraints and
-     per-endpoint error scopes, and documented equivalence partitions in
-     `docs/server/testing/`.
-  4. Configured SpotBugs (`spotbugs-maven-plugin`) and a dedicated PMD
-     bug-finding ruleset (`server/.pmd/bug-ruleset.xml`) on a separate branch
-     (`Vincent/static-analysis`) with setup instructions in
-     `docs/server/static-analysis.md`.
+    1. Added API integration tests for `POST /v1/venues`,
+       `POST /v1/venues/{venueId}/reviews`, and
+       `GET /v1/venues/{venueId}/reviews` (`CreateVenueIntegrationTest` and
+       `VenueReviewIntegrationTest`), and removed duplicated review integration
+       tests from `VenueIntegrationTest`.
+    2. Completed unit, database-constraint/query, and seeder persistence tests
+       in `VenueSubmissionServiceTest`, `DatabaseRepositoryTest`, and
+       `DatabaseSeederTest` without adding redundant helper methods.
+    3. Updated endpoint documentation (`docs/server/endpoints/create-venue.md`,
+       `docs/server/endpoints/rate-venue.md`) with call-order constraints and
+       per-endpoint error scopes, and documented equivalence partitions in
+       `docs/server/testing/`.
+    4. Configured SpotBugs (`spotbugs-maven-plugin`) and a dedicated PMD
+       bug-finding ruleset (`server/.pmd/bug-ruleset.xml`) on a separate branch
+       (`Vincent/static-analysis`) with setup instructions in
+       `docs/server/static-analysis.md`.
 - **Attribution:** Modified and created Java classes/methods carry
   `@author Vincent Lai, Gemini` while preserving prior contributors' tags.
 - **Prompts:**
@@ -92,7 +93,8 @@ window.
   >    tags, so @author Vincent Lai, Gemini, and leave the other people's names
   >    who have worked on the same piece of code.
 
-- **Token / quota usage:** Less than 1% of weekly $20 Google AI Pro Plan
+- **Token / quota usage:** Less than 1% of weekly $20 Google AI Pro Plan.
+  Antigravity does not keep count of token usage.
 
 ### Dec. 7, 2026: Endpoint call-order constraints documentation
 

@@ -26,18 +26,19 @@ separately via Checkstyle (`server/.checkstyle.xml`) and PMD code-style rules
       thread-safety defects
     - `category/java/security.xml` — insecure configuration and injection risks
 
-## Commands (`server/Makefile`)
+## Make targets
 
-- `make static-analysis`: Runs `make spotbugs` and `make pmd-bugs` to generate
-  reports in `server/target/` without failing the build (used for capturing
-  baseline findings).
-- `make spotbugs`: Runs `./mvnw test-compile spotbugs:spotbugs`.
-- `make spotbugs-check`: Runs `./mvnw test-compile spotbugs:check` and fails if
-  any unexcluded bug remains.
-- `make spotbugs-new-findings`: Runs the CI check against the
-  [reviewed T4 baseline](../../submissions/t4/reports/spotbugs-after.xml).
-- `make pmd-bugs`: Runs `./mvnw pmd:pmd -Dpmd.rulesets=.pmd/bug-ruleset.xml` to
-  generate `server/target/pmd.xml`.
+The static analysis targets are defined in `server/Makefile` and differ by
+whether they fail on findings:
+
+- `make static-analysis`: Runs both SpotBugs and PMD bug-finding reports without
+  failing the build; use this to capture a baseline report.
+- `make spotbugs`: Generates the SpotBugs XML/HTML reports without failing the
+  build.
+- `make spotbugs-check`: Verification gate for local checks and CI; fails the
+  build if any unexcluded SpotBugs bug remains.
+- `make pmd-bugs`: Generates the PMD bug-finding report using
+  `server/.pmd/bug-ruleset.xml` without failing the build.
 
 ## Before-and-after report workflow
 
