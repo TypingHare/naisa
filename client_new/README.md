@@ -65,5 +65,32 @@ bun test
 bun run build
 ```
 
+### End-to-end tests
+
+Run the [E2E suite](tests/e2e.test.ts) from `client_new/` against a disposable
+NAISA service with key issuance enabled. The tests create client keys, venues,
+reports, and reviews. They skip when `NAISA_E2E_BASE_URL` is unset.
+
+```sh
+NAISA_E2E_BASE_URL=http://127.0.0.1:8080 bun test tests/e2e.test.ts
+```
+
+Set the sport and coordinates to include search, comparison, and alternatives.
+Use the sport ID from the database loaded with the NYC catalog. The example uses
+basketball (`3` in a fresh catalog) and coordinates near Claremont Park.
+
+```sh
+NAISA_E2E_BASE_URL=http://127.0.0.1:8080 \
+NAISA_E2E_SPORT_ID=3 NAISA_E2E_LAT=40.84 NAISA_E2E_LON=-73.90 \
+bun test tests/e2e.test.ts
+```
+
+To exercise the web client's HTTP route, start Next.js with
+`NAISA_BASE_URL=http://127.0.0.1:8080 bun run dev` in another terminal. Add
+`NAISA_E2E_WEB_URL=http://127.0.0.1:3000` to the test command. The suite then
+sends the API requests through the Next.js route. The CLI test uses the service
+URL directly and checks that two commands reuse a profile in a temporary
+directory.
+
 The design follows [unslop by Damir Sokolovsky](https://heydamir.design/unslop),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
