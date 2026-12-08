@@ -11,9 +11,8 @@ environment used Temurin 25, Maven Wrapper 3.9.16, and disposable PostgreSQL
   branches (91.67%), up from 172 of 192 (89.58%) before the added tests.
   `VenueSearchService` covered all 42 branches. [JaCoCo XML](jacoco.xml) ·
   [Test partitions and integration scenarios](../../../docs/server/README.md#testing-documentation)
-- **Style.** Spotless and the PMD style check passed. Checkstyle reported zero
-  violations. The Checkstyle report uses repository-relative paths.
-  [Checkstyle XML](checkstyle.xml) · [PMD XML](pmd.xml)
+- **Style.** See the
+  [release candidate style reports](#release-candidate-style).
 - **Client rehearsal.** Three profiles used the same local server with key
   issuance disabled. The read commands, simultaneous report submissions, review
   updates, third-profile report, and validation checks passed.
@@ -22,6 +21,16 @@ environment used Temurin 25, Maven Wrapper 3.9.16, and disposable PostgreSQL
 The local reports predate the T4 release tag. Verify the server tree on the
 final tag and rerun these checks if it changed. Record the GitHub Actions run
 for the pushed release tag in this directory once the run finishes.
+
+## Release candidate style
+
+The December 7, 2026 style run used commit `6d9d310` with the Spotless
+formatting changes. The SHA-256 of
+`git diff 6d9d310 -- server/src/main server/src/test` was
+`df811d655fb48de85bdaa1a6d4fbc46c5304ed01b7407916463e413beb7760ca`. Spotless
+passed, Checkstyle reported zero violations across 87 Java files, and PMD
+reported zero violations. The Checkstyle report uses repository-relative paths.
+[Checkstyle XML](checkstyle.xml) · [PMD XML](pmd.xml)
 
 ## Static bug analysis
 
