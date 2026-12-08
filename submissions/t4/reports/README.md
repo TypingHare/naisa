@@ -1,16 +1,16 @@
 # Second iteration verification
 
-The December 7, 2026 run used the tracked server sources at commit
-`0ca7ec7181aa8fec84c005f14009863e5d443d9d` with the coverage tests and
-static-analysis fixes. The SHA-256 of
-`git diff -- server/src/main server/src/test` was
-`794577a842e117c47df8d1d21451174cf24b019021c43e9d3aeeb5a8d58cc4a6`. The test
+The December 7, 2026 service run used commit
+`ea75a7c165d00bd98c23787df8128abcd2d898ca` with the added unit and API tests.
+The SHA-256 of `git diff ea75a7c -- server/src/main server/src/test` was
+`4aae06a1f3cf68546cc63867af904b29435f0d9851205dacea2d081ecdca2f4b`. The test
 environment used Temurin 25, Maven Wrapper 3.9.16, and disposable PostgreSQL
 18.7. GitHub CI uses Java 21 and PostgreSQL 17.
 
-- **Service suite.** 343 passed, 0 failed, 0 skipped. JaCoCo covered 172 of 192
-  branches (89.58%), up from 123 of 184 (66.85%). `VenueSearchService` covered
-  all 42 branches. [JaCoCo XML](jacoco.xml)
+- **Service suite.** 406 passed, 0 failed, 0 skipped. JaCoCo covered 176 of 192
+  branches (91.67%), up from 172 of 192 (89.58%) before the added tests.
+  `VenueSearchService` covered all 42 branches. [JaCoCo XML](jacoco.xml) ·
+  [Test partitions and integration scenarios](../../../docs/server/README.md#testing-documentation)
 - **Style.** Spotless and the PMD style check passed. Checkstyle reported zero
   violations. The Checkstyle report uses repository-relative paths.
   [Checkstyle XML](checkstyle.xml) · [PMD XML](pmd.xml)
@@ -27,9 +27,9 @@ for the pushed release tag in this directory once the run finishes.
 
 The before and after scans used SpotBugs 4.10.5 with maximum effort and all
 confidence levels. Both scanned the full compiled service with no filters and
-reported zero missing classes and zero analysis errors. The before scan was on
-the commit above. The after scan included the fixes. The reports use relative
-paths for the build directory and Maven cache.
+reported zero missing classes and zero analysis errors. The before scan used
+commit `0ca7ec7181aa8fec84c005f14009863e5d443d9d`. The after scan included the
+fixes. The reports use relative paths for the build directory and Maven cache.
 [Before report, 24 findings](spotbugs-before.xml) ·
 [After report, 17 findings](spotbugs-after.xml)
 
