@@ -150,7 +150,8 @@ public class VenueController {
     }
 
     /**
-     * Accepts basic venue information and creates a venue attributed to its submitter.
+     * Accepts venue information and creates a venue attributed to its submitter, optionally with
+     * one sport offering.
      *
      * <p>
      * The client is taken from the authenticated request context. The JSON body supplies the venue
@@ -160,8 +161,9 @@ public class VenueController {
      * @param client  authenticated client attached by the authorization interceptor
      * @param request validated venue submission
      * @return HTTP 201 with the created venue's identifier inside a capsule
-     * @throws VenueException if the submitted timezone is not recognized
-     * @author Vincent Lai, Codex
+     * @throws VenueException if the timezone is not recognized, the sport fields are incomplete,
+     *                        or the sport does not exist
+     * @author Vincent Lai, Codex, Vincent Lai, Claude
      */
     @AuthorizationRequired
     @PostMapping

@@ -1,5 +1,6 @@
 package com.naisa.service;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -52,7 +53,7 @@ import static org.mockito.Mockito.when;
  * AI-generated with Codex and extended with Gemini. HTTP validation and real persistence are
  * exercised separately by {@link com.naisa.integration.VenueSubmissionIntegrationTest}.
  *
- * @author Vincent Lai, Codex, Vincent Lai, Gemini
+ * @author Vincent Lai, Codex, Vincent Lai, Gemini, Vincent Lai, Claude
  */
 @ExtendWith(MockitoExtension.class)
 class VenueSubmissionServiceTest {
@@ -186,6 +187,84 @@ class VenueSubmissionServiceTest {
             final ArgumentCaptor<Venue> captor = ArgumentCaptor.forClass(Venue.class);
             verify(venueRepository, org.mockito.Mockito.times(2)).saveAndFlush(captor.capture());
             assertNotSame(captor.getAllValues().get(0), captor.getAllValues().get(1));
+        }
+
+        /**
+         * Saves the requested sport offering with the venue; unknown lighting stays null.
+         *
+         * @author Vincent Lai, Claude
+         */
+        @ParameterizedTest
+        @NullSource
+        @ValueSource(booleans = { true, false })
+        void createsSportOfferingWithVenue(final Boolean hasLighting) {
+            final Sport sport = Beans.create(Sport.class, it -> it.setId(SPORT_ID));
+            request.setSportId(SPORT_ID);
+            request.setHourlyPrice(new BigDecimal("12.50"));
+            request.setIsIndoor(true);
+            request.setHasLighting(hasLighting);
+            when(sportRepository.findById(SPORT_ID)).thenReturn(Optional.of(sport));
+            final Venue saved = Beans.create(Venue.class, it -> it.setId(VENUE_ID));
+            when(venueRepository.saveAndFlush(any(Venue.class))).thenReturn(saved);
+
+            assertSame(saved, venueService.addVenue(client, request));
+
+            final ArgumentCaptor<VenueSport> captor = ArgumentCaptor.forClass(VenueSport.class);
+            verify(venueSportRepository).saveAndFlush(captor.capture());
+            final VenueSport offering = captor.getValue();
+            assertSame(saved, offering.getVenue());
+            assertSame(sport, offering.getSport());
+            assertEquals(new BigDecimal("12.50"), offering.getPrice());
+            assertTrue(offering.getIsIndoor());
+            assertEquals(hasLighting, offering.getHasLighting());
+        }
+
+        /**
+         * Rejects a sport without its price or indoor flag, and sport details without a sport,
+         * before anything is written.
+         *
+         * @author Vincent Lai, Claude
+         */
+        @ParameterizedTest
+        @CsvSource({ "30, , true, ", "30, 10.00, , ", "30, , , ", ", 10.00, true, ", ", , true, ",
+                ", , , false" })
+        void rejectsIncompleteSportOffering(
+            final Long sportId,
+            final BigDecimal hourlyPrice,
+            final Boolean isIndoor,
+            final Boolean hasLighting
+        ) {
+            request.setSportId(sportId);
+            request.setHourlyPrice(hourlyPrice);
+            request.setIsIndoor(isIndoor);
+            request.setHasLighting(hasLighting);
+
+            final VenueException exception = assertThrows(
+                VenueException.class,
+                () -> venueService.addVenue(client, request)
+            );
+            assertEquals("request.validation_failed", exception.getCode());
+            verifyNoInteractions(venueRepository, venueSportRepository, sportRepository);
+        }
+
+        /**
+         * Rejects an unknown sport before the venue is saved, so no venue is left behind.
+         *
+         * @author Vincent Lai, Claude
+         */
+        @Test
+        void rejectsUnknownSportWithoutSavingTheVenue() {
+            request.setSportId(SPORT_ID);
+            request.setHourlyPrice(BigDecimal.TEN);
+            request.setIsIndoor(false);
+            when(sportRepository.findById(SPORT_ID)).thenReturn(Optional.empty());
+
+            final VenueException exception = assertThrows(
+                VenueException.class,
+                () -> venueService.addVenue(client, request)
+            );
+            assertEquals("sport.not_found", exception.getCode());
+            verifyNoInteractions(venueRepository, venueSportRepository);
         }
     }
 

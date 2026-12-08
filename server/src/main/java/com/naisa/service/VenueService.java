@@ -326,13 +326,16 @@ public class VenueService {
      *
      * <p>
      * Each successful call creates a new venue. Matching names or addresses are not treated as
-     * duplicates. Sports, prices, and opening intervals are populated separately.
+     * duplicates. When the request names a sport, the venue and its sport offering are saved in
+     * one transaction, so a failure leaves neither behind. Opening intervals are populated
+     * separately.
      *
      * @param client  authenticated client submitting the venue
-     * @param request validated venue information
+     * @param request validated venue information, optionally with one sport offering
      * @return the saved venue with its generated identifier
-     * @throws VenueException if the timezone is not recognized
-     * @author Vincent Lai, Codex, James Chen
+     * @throws VenueException if the timezone is not recognized, the sport fields are incomplete or
+     *                        supplied without a sport, or the sport does not exist
+     * @author Vincent Lai, Codex, James Chen, Vincent Lai, Claude
      */
     @Transactional
     public Venue addVenue(final Client client, final CreateVenueRequest request) {
@@ -341,7 +344,15 @@ public class VenueService {
             throw VenueException.INVALID_TIMEZONE.clone();
         }
 
-        return venueRepository.saveAndFlush(Beans.create(Venue.class, (it) -> {
+        final Long sportId = request.getSportId();
+        if (!hasConsistentSportOffering(request)) {
+            throw VenueException.INCOMPLETE_SPORT_OFFERING.clone();
+        }
+        final Sport sport = sportId == null
+            ? null
+            : sportRepository.findById(sportId).orElseThrow(VenueException.SPORT_NOT_FOUND::clone);
+
+        final Venue venue = venueRepository.saveAndFlush(Beans.create(Venue.class, (it) -> {
             it.setName(request.getName().strip());
             it.setAddress(request.getAddress().strip());
             it.setLatitude(request.getLatitude());
@@ -349,6 +360,33 @@ public class VenueService {
             it.setTimezone(timezone);
             it.setCreatedByClient(client);
         }));
+        if (sport != null) {
+            venueSportRepository.saveAndFlush(Beans.create(VenueSport.class, (it) -> {
+                it.setVenue(venue);
+                it.setSport(sport);
+                it.setPrice(request.getHourlyPrice());
+                it.setIsIndoor(request.getIsIndoor());
+                it.setHasLighting(request.getHasLighting());
+            }));
+        }
+
+        return venue;
+    }
+
+    /**
+     * Checks that a venue submission names a sport together with its required details, or none of
+     * them.
+     *
+     * @param request venue submission whose sport fields are checked
+     * @return true if there is no sport and no sport details, or a sport with price and indoor flag
+     * @author Vincent Lai, Claude
+     */
+    private static boolean hasConsistentSportOffering(final CreateVenueRequest request) {
+        if (request.getSportId() == null) {
+            return request.getHourlyPrice() == null && request.getIsIndoor() == null
+                && request.getHasLighting() == null;
+        }
+        return request.getHourlyPrice() != null && request.getIsIndoor() != null;
     }
 
     /**
