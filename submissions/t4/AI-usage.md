@@ -94,6 +94,29 @@ window.
 
 - **Token / quota usage:** Less than 1% of weekly $20 Google AI Pro Plan
 
+### Dec. 7, 2026: Endpoint call-order constraints documentation
+
+- **Tool:** Google Antigravity / Gemini, accessed via
+  [Google Antigravity](https://antigravity.google/).
+- **Purpose:** Added `## Call-order constraints` sections to the seven
+  remaining endpoint documents (`issue-key.md`, `search-venues.md`,
+  `search-alternatives.md`, `get-venue.md`, `compare-venues.md`,
+  `report-crowd.md`, and `get-crowd-status.md`) on `t4-submission` so all nine
+  endpoint docs specify API key prerequisites, required prior records, and
+  downstream call flow.
+- **Prompts:**
+
+  > Can you work on fixing these documentations? [referencing missing
+  > `## Call-order constraints` across the 7 remaining endpoint docs]
+
+  > work on the t4-submission branch
+
+  > remember to add this history to AI-usage.md
+
+- **Token / quota usage:** Part of the Dec. 6–7 Google Antigravity / Gemini
+  session on the $20 Google AI Pro plan (raw token counts are not exposed by
+  the plan; confirm final weekly percentage before tagging).
+
 ## Emily Wang
 
 I used Claude Code (model `claude-opus-5-5`, Claude Opus 5.5), Anthropic's
