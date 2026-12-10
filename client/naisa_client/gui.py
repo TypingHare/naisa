@@ -1199,6 +1199,10 @@ class VenueFinderApp:
         self.add_lat_var = tk.StringVar(value="40.8075")
         self.add_lon_var = tk.StringVar(value="-73.9626")
         self.add_tz_var = tk.StringVar(value="America/New_York")
+        self.add_sport_var = tk.StringVar()
+        self.add_price_var = tk.StringVar()
+        self.add_indoor_var = tk.StringVar(value="")
+        self.add_lit_var = tk.StringVar(value="")
         self.add_bookmark_var = tk.BooleanVar(value=True)
 
         ttk.Label(add_box, text="Name:").grid(row=0, column=0, sticky=tk.W)
@@ -1216,10 +1220,25 @@ class VenueFinderApp:
         ttk.Entry(row2, textvariable=self.add_lon_var, width=12).pack(side=tk.LEFT, padx=4)
         ttk.Label(row2, text="Timezone:").pack(side=tk.LEFT)
         ttk.Entry(row2, textvariable=self.add_tz_var, width=18).pack(side=tk.LEFT, padx=4)
-        ttk.Checkbutton(row2, text="Bookmark", variable=self.add_bookmark_var).pack(
+
+        row3 = ttk.Frame(add_box)
+        row3.grid(row=2, column=0, columnspan=4, sticky=tk.EW, pady=(6, 0))
+        ttk.Label(row3, text="Optional Sport ID:").pack(side=tk.LEFT)
+        ttk.Entry(row3, textvariable=self.add_sport_var, width=6).pack(side=tk.LEFT, padx=(4, 8))
+        ttk.Label(row3, text="$/Hour:").pack(side=tk.LEFT)
+        ttk.Entry(row3, textvariable=self.add_price_var, width=8).pack(side=tk.LEFT, padx=(4, 8))
+        ttk.Label(row3, text="Indoor:").pack(side=tk.LEFT)
+        ttk.Combobox(
+            row3, textvariable=self.add_indoor_var, values=["", "Yes", "No"], state="readonly", width=5
+        ).pack(side=tk.LEFT, padx=(4, 8))
+        ttk.Label(row3, text="Lighting:").pack(side=tk.LEFT)
+        ttk.Combobox(
+            row3, textvariable=self.add_lit_var, values=["", "Yes", "No"], state="readonly", width=5
+        ).pack(side=tk.LEFT, padx=(4, 8))
+        ttk.Checkbutton(row3, text="Bookmark", variable=self.add_bookmark_var).pack(
             side=tk.LEFT, padx=8
         )
-        ttk.Button(row2, text="Create Venue", command=self._submit_new_venue).pack(side=tk.RIGHT)
+        ttk.Button(row3, text="Create Venue", command=self._submit_new_venue).pack(side=tk.RIGHT)
 
     def _fill_centroid(self) -> None:
         squad = self._current_squad()
@@ -1282,6 +1301,26 @@ class VenueFinderApp:
             tz = self.add_tz_var.get().strip()
             if not name or not address or not tz:
                 raise ValueError("Name, address, and timezone are required.")
+            sport_text = self.add_sport_var.get().strip()
+            price_text = self.add_price_var.get().strip()
+            indoor_text = self.add_indoor_var.get().strip()
+            lit_text = self.add_lit_var.get().strip()
+
+            sport_id = int(sport_text) if sport_text else None
+            hourly_price = float(price_text) if price_text else None
+            is_indoor = None if not indoor_text else (indoor_text == "Yes")
+            has_lighting = None if not lit_text else (lit_text == "Yes")
+
+            if sport_id is not None and (hourly_price is None or is_indoor is None):
+                raise ValueError(
+                    "When Sport ID is set, $/Hour and Indoor (Yes/No) are also required."
+                )
+            if sport_id is None and any(
+                val is not None for val in (hourly_price, is_indoor, has_lighting)
+            ):
+                raise ValueError(
+                    "Enter a Sport ID when setting $/Hour, Indoor, or Lighting."
+                )
         except ValueError as error:
             messagebox.showerror("Invalid Venue", str(error), parent=self.root)
             return
@@ -1299,7 +1338,17 @@ class VenueFinderApp:
 
         self._run_async(
             "Creating venue...",
-            lambda: api.create_venue(name, address, lat, lon, tz),
+            lambda: api.create_venue(
+                name,
+                address,
+                lat,
+                lon,
+                tz,
+                sport_id=sport_id,
+                hourly_price=hourly_price,
+                is_indoor=is_indoor,
+                has_lighting=has_lighting,
+            ),
             done,
         )
 

@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from naisa_client.api import NaisaApi
+from naisa_client.cli import build_parser
 from naisa_client.planner import (
     Filters,
     average_distance,
@@ -205,6 +206,87 @@ class ApiAdditionsTest(unittest.TestCase):
             args, _ = req.call_args
             self.assertEqual(args[0], "GET")
             self.assertEqual(args[1], "https://example.test/v1/venues/18/reviews")
+
+    def test_create_venue_payload_and_cli_flags_for_optional_sport_offering(self) -> None:
+        api = NaisaApi("https://example.test", api_key="secret-key")
+        mock_response = MagicMock()
+        mock_response.status_code = 201
+        mock_response.content = b'{"message": "ok", "data": {"id": 42}}'
+        mock_response.json.return_value = {"message": "ok", "data": {"id": 42}}
+
+        with patch.object(api._session, "request", return_value=mock_response) as req:
+            api.create_venue(
+                "Basic Court", "116th St", 40.8075, -73.9626, "America/New_York"
+            )
+            _, kwargs = req.call_args
+            self.assertEqual(
+                kwargs["json"],
+                {
+                    "name": "Basic Court",
+                    "address": "116th St",
+                    "latitude": 40.8075,
+                    "longitude": -73.9626,
+                    "timezone": "America/New_York",
+                },
+            )
+
+            api.create_venue(
+                "Hoops Court",
+                "116th St",
+                40.8075,
+                -73.9626,
+                "America/New_York",
+                sport_id=3,
+                hourly_price=25.0,
+                is_indoor=False,
+                has_lighting=True,
+            )
+            _, kwargs = req.call_args
+            self.assertEqual(
+                kwargs["json"],
+                {
+                    "name": "Hoops Court",
+                    "address": "116th St",
+                    "latitude": 40.8075,
+                    "longitude": -73.9626,
+                    "timezone": "America/New_York",
+                    "sportId": 3,
+                    "hourlyPrice": 25.0,
+                    "isIndoor": False,
+                    "hasLighting": True,
+                },
+            )
+
+        parser = build_parser()
+        bare = parser.parse_args(
+            ["add-venue", "--name", "Basic", "--address", "116th", "--at", "40.8,-73.9"]
+        )
+        self.assertIsNone(bare.sport)
+        self.assertIsNone(bare.price)
+        self.assertIsNone(bare.is_indoor)
+        self.assertIsNone(bare.has_lighting)
+
+        full = parser.parse_args(
+            [
+                "add-venue",
+                "--name",
+                "Hoops",
+                "--address",
+                "116th",
+                "--at",
+                "40.8,-73.9",
+                "--sport",
+                "3",
+                "--price",
+                "25",
+                "--outdoor",
+                "--lit",
+            ]
+        )
+        self.assertEqual(full.sport, 3)
+        self.assertEqual(full.price, 25.0)
+        self.assertFalse(full.is_indoor)
+        self.assertTrue(full.has_lighting)
 
 
 if __name__ == "__main__":  # pragma: no cover

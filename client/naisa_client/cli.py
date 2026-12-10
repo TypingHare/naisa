@@ -134,6 +134,26 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--address", required=True)
     add.add_argument("--at", type=parse_point, required=True, metavar="LAT,LON")
     add.add_argument("--timezone", default="America/New_York")
+    add.add_argument("--sport", type=int, help="optional sport ID for an initial offering")
+    add.add_argument("--price", type=float, help="hourly price in dollars (required with --sport)")
+    indoor_group = add.add_mutually_exclusive_group()
+    indoor_group.add_argument(
+        "--indoor", dest="is_indoor", action="store_true", default=None,
+        help="mark the initial sport offering as indoor (required with --sport unless --outdoor)",
+    )
+    indoor_group.add_argument(
+        "--outdoor", dest="is_indoor", action="store_false",
+        help="mark the initial sport offering as outdoor",
+    )
+    lit_group = add.add_mutually_exclusive_group()
+    lit_group.add_argument(
+        "--lit", dest="has_lighting", action="store_true", default=None,
+        help="mark the initial sport offering as having lighting",
+    )
+    lit_group.add_argument(
+        "--no-lit", dest="has_lighting", action="store_false",
+        help="mark the initial sport offering as having no lighting",
+    )
 
     return parser
 
@@ -336,7 +356,17 @@ def run_command(args: argparse.Namespace, profile: Profile, api: NaisaApi) -> No
 
     elif command == "add-venue":
         latitude, longitude = args.at
-        created = api.create_venue(args.name, args.address, latitude, longitude, args.timezone)
+        created = api.create_venue(
+            args.name,
+            args.address,
+            latitude,
+            longitude,
+            args.timezone,
+            sport_id=args.sport,
+            hourly_price=args.price,
+            is_indoor=args.is_indoor,
+            has_lighting=args.has_lighting,
+        )
         print(f"Venue {created['id']} created.")
 
 
