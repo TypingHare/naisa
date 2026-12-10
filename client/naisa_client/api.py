@@ -179,15 +179,27 @@ class NaisaApi:
         latitude: float,
         longitude: float,
         timezone: str,
+        sport_id: int | None = None,
+        hourly_price: float | None = None,
+        is_indoor: bool | None = None,
+        has_lighting: bool | None = None,
     ) -> dict[str, Any]:
         """POST /v1/venues. Returns {"id": ...}."""
-        body = {
+        body: dict[str, Any] = {
             "name": name,
             "address": address,
             "latitude": latitude,
             "longitude": longitude,
             "timezone": timezone,
         }
+        if sport_id is not None:
+            body["sportId"] = sport_id
+        if hourly_price is not None:
+            body["hourlyPrice"] = hourly_price
+        if is_indoor is not None:
+            body["isIndoor"] = is_indoor
+        if has_lighting is not None:
+            body["hasLighting"] = has_lighting
         return self._request("POST", "/v1/venues", body=body)
 
     # ----- Helpers -----

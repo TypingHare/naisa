@@ -30,7 +30,7 @@ python -m naisa_client plan --help
 | `crowd`     | The current crowd level                                         | `GET /v1/venues/{id}/crowd-status`                                           |
 | `report`    | Shares how crowded a venue is right now                         | `POST /v1/venues/{id}/crowd-reports`                                         |
 | `review`    | Rates a venue from 1 to 5                                       | `POST /v1/venues/{id}/reviews`                                               |
-| `add-venue` | Submits a venue that is missing                                 | `POST /v1/venues`                                                            |
+| `add-venue` | Submits a missing venue (with an optional initial sport offering) | `POST /v1/venues`                                                            |
 | `register`  | Saves an existing API key or requests a new one                 | `POST /v1/clients` for new keys                                              |
 | `whoami`    | Shows the local profile and a masked API key                    | None                                                                         |
 | `health`    | Checks that the service is reachable                            | `GET /v1/health`                                                             |
@@ -153,11 +153,16 @@ Use `show <venueId>` to find the sport IDs for a venue. The service requires a
 future date and time in New York. The client sends a default hourly budget of
 `$1,000`. Use `--budget` to change it.
 
-These commands save a crowd report and a review for venue `18`.
+These commands save a crowd report and a review for venue `18`, and show how to
+submit a new venue with an optional initial sport offering (`--sport`,
+`--price`, `--indoor`/`--outdoor`, and optional `--lit`/`--no-lit`).
 
 ```sh
 python -m naisa_client --user alice report 18 busy --sport 3
 python -m naisa_client --user alice review 18 5 "Great lights, fair price." --sport 3
+python -m naisa_client add-venue --name "Morningside Court" \
+    --address "116th St & Morningside Dr, New York, NY" --at 40.8075,-73.9580 \
+    --sport 3 --price 0 --outdoor --lit
 ```
 
 ## Multiple client instances
@@ -175,6 +180,11 @@ Each running copy of Venue Finder is a separate **client instance**:
    sent as `externalUserId`. The service identifies a reporter or reviewer by
    **client ID + externalUserId**, so "alice" on laptop A and "alice" on laptop
    B are different reporters.
+4. Each profile also keeps its own local workspace file
+   (`~/.naisa-client/workspace_<profile>.json`) for saved squads, scheduled
+   games, and bookmarked favorites. Two simultaneous GUI windows
+   (`--profile laptop-a gui` and `--profile laptop-b gui`) keep separate API
+   keys and independent local workspaces.
 
 To simulate two instances on one machine, use separate keys in two profiles,
 such as `--profile laptop-a` and `--profile laptop-b`. `whoami` shows the client
@@ -239,34 +249,46 @@ naisa show 18
 
 Presenter A creates a separate venue record for this run. Share the returned ID
 with B and set `DEMO_VENUE` to that ID on both laptops. Use a fresh record for
-each rehearsal so earlier reports do not affect the count. This record has no
-sport offerings, so omit `--sport` when reporting on it.
+each rehearsal so earlier reports do not affect the count. This example omits
+sport fields, so omit `--sport` when reporting on it (or include `--sport`,
+`--price`, and `--indoor`/`--outdoor` to create a venue with an initial sport
+offering).
 
 ```sh
 naisa add-venue --name "NAISA Mentor Demo $(date +%Y%m%d-%H%M%S)" \
   --address '116th St & Broadway, New York, NY' --at 40.8075,-73.9626
 ```
 
-1. **0:00-0:45.** Show both laptops on screen and run `naisa health` on both.
-   Explain that the same Cloud Run service receives requests under two client
-   IDs. Display the deployment URL and the two IDs, with keys kept private.
-2. **0:45-2:00.** Presenter A runs the basketball `plan` example above. Explain
-   that the client searches for two players, checks the crowd, and ranks the
-   results. Presenter B runs
-   `naisa compare 18 21 --sport 3 --at 40.8075,-73.9626` during the same
-   interval.
+Both presenters can drive the same workflow either from the CLI steps below or
+from the desktop GUI (`python -m naisa_client --profile demo-a gui` and
+`--profile demo-b gui`), which also demonstrates saved squads, travel fairness
+spread, review-aware scoring, automatic alternatives fallback, local game
+scheduling with cost-split invites, and favorite venue crowd refresh.
+
+1. **0:00-0:45.** Show both laptops on screen and run `naisa health` on both (or
+   click **Health** in both GUI windows). Explain that the same Cloud Run
+   service receives requests under two client IDs. Display the deployment URL
+   and the two IDs, with keys kept private.
+2. **0:45-2:00.** Presenter A runs the basketball `plan` example above (or clicks
+   **Find & Rank Venues** in GUI Tab 2, then schedules a game and copies the
+   cost-split invite in Tab 3). Explain that the client searches for multiple
+   players, checks live crowd and reviews, and ranks the results. Presenter B
+   runs `naisa compare 18 21 --sport 3 --at 40.8075,-73.9626` (or GUI Tab 4
+   **Compare**) during the same interval.
 3. **2:00-3:30.** Show `naisa crowd "$DEMO_VENUE"` on the fresh venue. It should
    show `0 reports` and `UNKNOWN`. On a shared countdown, A runs
    `naisa --user demo-player report "$DEMO_VENUE" light` and B runs
-   `naisa --user demo-player report "$DEMO_VENUE" busy`. Both commands save
-   reports. Read crowd status again. Expect `MODERATE`, `2 reports`, and `LIVE`.
-   The identical user name still counts twice because the client IDs differ.
+   `naisa --user demo-player report "$DEMO_VENUE" busy` (or uses **Report
+   Crowd** from both GUI windows). Both commands save reports. Read crowd status
+   again. Expect `MODERATE`, `2 reports`, and `LIVE`. The identical user name
+   still counts twice because the client IDs differ.
 4. **3:30-4:30.** A runs
    `naisa --user demo-player review "$DEMO_VENUE" 5 "Clear court"` twice. B runs
-   `naisa --user demo-player review "$DEMO_VENUE" 3 "Limited seating"`. A gets
-   the same review ID twice. B gets a different ID.
+   `naisa --user demo-player review "$DEMO_VENUE" 3 "Limited seating"` (or uses
+   **Leave Review** in the GUI). A gets the same review ID twice. B gets a
+   different ID.
 5. **4:30-5:00.** Give the mentor the tagged source and the drive instructions
-   below. Let the mentor run the commands independently.
+   below. Let the mentor run the commands or launch the GUI independently.
 
 Tag the exact source shown on GitHub. The demo tag can differ from the T4
 submission tag. After the demo, one team member enters the date and approximate
@@ -289,8 +311,10 @@ python -m naisa_client compare 18 21 --sport 3 --at 40.8075,-73.9626
 
 Expect `is up`, the details for Rev. T. Wendell Foster Park, and a comparison
 table for two venues. Next, run the basketball `plan` example and change
-`--prefer` to `close` or `quiet` to change the ranking weights. To try a write,
-use the demo venue ID supplied by the team and run
+`--prefer` to `close` or `quiet` to change the ranking weights, or launch the
+desktop GUI with `python -m naisa_client --profile mentor gui` to try saved
+squads, alternatives fallback, scheduled game invites, and favorites. To try a
+write, use the demo venue ID supplied by the team and run
 `python -m naisa_client --user mentor report <venue-id> moderate`. Run
 `python -m naisa_client crowd <venue-id>` again. The service counts your report
 for two hours.
@@ -306,10 +330,17 @@ for the inputs and expected outcomes.
    players. Substitute `search` for `plan` in the same command. Expect a table
    of venues. Repeat `search` with `--max-km 0`. Expect no matches.
 3. Use `add-venue` as shown above and run `naisa show "$DEMO_VENUE"`. Expect the
-   new name with empty sports and opening hours.
+   new name with empty sports and opening hours. Then run `add-venue` with
+   `--sport 3 --price 20 --outdoor --lit` and verify `show` lists sport `3` at
+   `$20.00/hour`.
 4. Repeat the two-client crowd and review steps. After the two crowd reports,
    submit a second report from A with the same user name. The count stays `2`
    because crowd status uses the latest report from each client and user.
 5. Run `naisa show 999999999`. Expect `404 venue.not_found`. Run
    `naisa review "$DEMO_VENUE" 6 "Out of range"`. Expect
    `400 request.validation_failed`. Both commands exit with status `1`.
+6. Launch `python -m naisa_client --profile demo-a gui` and verify the GUI
+   checklist (`G1`–`G6`) in [`E2E_CHECKLIST.md`](E2E_CHECKLIST.md): squad
+   persistence across restarts, ranked venue search with fairness/reviews,
+   automatic alternatives fallback, scheduled game invite copy, favorite live
+   crowd refresh, and venue creation with an optional sport offering.

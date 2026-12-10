@@ -31,7 +31,7 @@ Each HTTP API endpoint has its own document.
 
 ## Run and test
 
-- [Client setup, mentor demo, and end-to-end checks](client/README.md)
+- [Client setup, desktop GUI, mentor demo, and end-to-end checks](client/README.md)
 - [API contracts and test documentation](docs/server/README.md)
 - [Cloud Run and PostgreSQL deployment](docs/server/deployment.md)
 - [Team task tracker (GitHub Issues)](https://github.com/TypingHare/naisa/issues)
@@ -72,15 +72,20 @@ See the [original proposal](submissions/t1/proposal.md).
 - Comparison uses current opening status and recent crowd reports to help users
   choose a venue for an immediate visit. For a future visit, search checks the
   opening hours at the requested date and time. Comparison gives separate
-  rankings for distance, price, and crowd level. The client `plan` command gives
-  a combined score with weights that the user can choose.
+  rankings for distance, price, and crowd level. The client `plan` command and
+  Pickup Squad Organizer desktop GUI (`gui`) add client-owned features on top of
+  the API: saved local squad rosters, combined scoring with user-chosen weights
+  plus travel fairness spread and review ratings, automatic alternatives
+  fallback, local game scheduling with per-player cost-split invites, and
+  bookmarked favorite venues.
 - Crowd reports use the database time and keep each submission. Crowd status
   counts only the latest eligible report per client and user. This release omits
   historical estimates and confidence scores because sparse reports can make
   both misleading. The service gives the report count and the time of the most
   recent report. It returns `UNKNOWN` when there are no eligible reports.
-- The final service also accepts venue submissions and venue reviews. The
-  documentation for them can be found
+- The final service also accepts venue submissions (including an optional
+  initial sport offering via `sportId`, `hourlyPrice`, `isIndoor`, and
+  `hasLighting`) and venue reviews. The documentation for them can be found
   [here](docs/server/endpoints/rate-venue.md) and
   [here](docs/server/endpoints/create-venue.md).
 

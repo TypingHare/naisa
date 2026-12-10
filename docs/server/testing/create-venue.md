@@ -71,13 +71,35 @@ Tests below are in `CreateVenueIntegrationTest` (rolled back per test) and
 | Same payload from two clients          | Yes    | Two distinct venue IDs     | `#repeatedPayloadsCreateDistinctVenuesAttributedPerClient` |
 | Missing, malformed, or unknown API key | No     | 401                        | `ApiAuthorizationTest` (route listed in `Routes`)          |
 
+### Optional sport offering (`sportId`, `hourlyPrice`, `isIndoor`, `hasLighting`)
+
+Tests below are in `CreateVenueSportIntegrationTest` (rolled back per test).
+
+| Partition                                          | Valid? | Expected                                                      | Test                                                                  |
+| -------------------------------------------------- | ------ | ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| No sport fields (existing behavior)                | Yes    | 201, no sport offering                                        | Venue tests above; `VenueSubmissionServiceTest#createsNormalized...`  |
+| Existing `sportId` with price and `isIndoor`       | Yes    | 201, offering saved and shown under `sports` of `GET /venues` | `#createsVenueWithSportOffering`                                      |
+| `hourlyPrice` `0` (at lower boundary)              | Yes    | 201                                                           | `#createsVenueWithSportOffering[price 0 ...]`                         |
+| `hourlyPrice` with two decimals, ten integer digits | Yes   | 201                                                           | `#createsVenueWithSportOffering[price with two decimals / 10 digits]` |
+| `hasLighting` omitted, `true`, or `false`          | Yes    | 201, stored as unknown, lit, or unlit                         | `#createsVenueWithSportOffering` (all three cases)                    |
+| `sportId` without `hourlyPrice` or without `isIndoor`, or alone | No | 400 `request.validation_failed`                      | `#rejectsInvalidSportFields[sportId without ...]`                     |
+| `hourlyPrice`, `isIndoor`, or `hasLighting` without `sportId` | No | 400 `request.validation_failed`                        | `#rejectsInvalidSportFields[... without sportId]`                     |
+| `sportId` `0` or `-1` (at or below minimum)        | No     | 400 `request.validation_failed`                               | `#rejectsInvalidSportFields[sportId 0 / negative sportId]`            |
+| `hourlyPrice` `-0.01` (below minimum)              | No     | 400 `request.validation_failed`                               | `#rejectsInvalidSportFields[negative hourlyPrice]`                    |
+| `hourlyPrice` with three decimals                  | No     | 400 `request.validation_failed`                               | `#rejectsInvalidSportFields[hourlyPrice with three decimals]`         |
+| Non-numeric `hourlyPrice`, non-boolean `isIndoor`  | No     | 400 `request.invalid_body`                                    | `#rejectsInvalidSportFields[non-numeric ... / non-boolean ...]`       |
+| Positive `sportId` that does not exist             | No     | 404 `sport.not_found`, no venue created                       | `#rejectsUnknownSportWithoutCreatingAVenue`                           |
+
 ## Unit tests
 
 Tests in `VenueSubmissionServiceTest.AddVenue` mock repositories and cover
 `VenueService.addVenue(client, request)` after DTO validation:
 
-| Partition                        | Expected                                       | Test                                                     |
-| -------------------------------- | ---------------------------------------------- | -------------------------------------------------------- |
-| Valid `America/New_York` / `UTC` | Trims text, attributes client, calls save      | `#createsNormalizedVenueAttributedToAuthenticatedClient` |
-| Invalid or fixed-offset timezone | Throws `venue.invalid_timezone`, saves nothing | `#rejectsUnknownTimezone`                                |
-| Repeated identical submissions   | Persists separate `Venue` entities             | `#repeatedSubmissionsCreateDistinctVenues`               |
+| Partition                                                                    | Expected                                                                             | Test                                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Valid `America/New_York` / `UTC`                                             | Trims text, attributes client, calls save                                            | `#createsNormalizedVenueAttributedToAuthenticatedClient` |
+| Invalid or fixed-offset timezone                                             | Throws `venue.invalid_timezone`, saves nothing                                       | `#rejectsUnknownTimezone`                                |
+| Repeated identical submissions                                               | Persists separate `Venue` entities                                                   | `#repeatedSubmissionsCreateDistinctVenues`               |
+| Sport, price, and `isIndoor` given; `hasLighting` `true`, `false`, or `null` | Saves the venue, then one `VenueSport` with the same venue, sport, price, and flags  | `#createsSportOfferingWithVenue`                         |
+| Sport without price or `isIndoor`, or sport details without a sport          | Throws `request.validation_failed`, saves nothing                                    | `#rejectsIncompleteSportOffering` (six combinations)     |
+| Unknown `sportId`                                                            | Throws `sport.not_found`; the venue is not saved                                     | `#rejectsUnknownSportWithoutSavingTheVenue`              |

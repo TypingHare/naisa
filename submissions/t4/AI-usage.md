@@ -119,6 +119,75 @@ window.
   session on the $20 Google AI Pro plan (raw token counts are not exposed by
   the plan; confirm final weekly percentage before tagging).
 
+### Dec. 7–9, 2026: Client Pickup Squad Organizer features, desktop GUI, and docs
+
+- **Tool:** Google Antigravity / Gemini, accessed via
+  [Google Antigravity](https://antigravity.google/).
+- **Purpose:** Expanded Venue Finder beyond a thin CLI wrapper by adding
+  client-owned local state and multi-endpoint decision logic plus a Tkinter
+  desktop GUI on `t4-submission`:
+  1. Added `client/naisa_client/store.py` for per-profile local workspace
+     persistence (`workspace_<profile>.json`) covering saved squads/rosters,
+     bookmarked favorite venues, scheduled pickup games, squad centroid
+     calculation, and copy-ready invite formatting.
+  2. Extended `client/naisa_client/planner.py` with travel fairness spread,
+     review-aware scoring, per-player cost splits, and alternatives tradeoff
+     summaries, and added `search_alternatives` and `get_reviews` to
+     `client/naisa_client/api.py`.
+  3. Built the 4-tab Tkinter desktop GUI in `client/naisa_client/gui.py`, wired
+     the `gui` subcommand into `client/naisa_client/cli.py`, and added unit
+     tests in `client/tests/test_store_and_scoring.py`.
+  4. Updated `README.md`, `client/README.md`, and `client/E2E_CHECKLIST.md`
+     with desktop GUI instructions, multi-instance workspace isolation, and
+     end-to-end demo checks.
+- **Attribution:** Modified and created Python and Markdown files carry
+  `Vincent Lai, Gemini` while preserving prior contributors' attributions.
+- **Prompts:**
+
+  > currently, it looks like our client is only passing parameters to our
+  > service, without anything of it's own, which is going to cause our points.
+  > Can you suggest updates to it so its more than just a frontend of our APIs?
+  > Also create a GUI for it.
+
+  > work on the t4-submission branch instead of main
+
+  > make sure you update all documents related to clients and AI-usage.md
+
+- **Token / quota usage:** Part of the Google Antigravity / Gemini session on
+  the $20 Google AI Pro plan (raw token counts are not exposed by the plan;
+  confirm final weekly percentage before tagging).
+
+### Dec. 9, 2026: Optional sport offering support on `POST /v1/venues` (`addVenue`)
+
+- **Tools:** Claude and Gemini, accessed via
+  [Google Antigravity](https://antigravity.google/).
+- **Purpose:** Added optional initial sport offering support (`sportId`,
+  `hourlyPrice`, `isIndoor`, and optional `hasLighting`) to `POST /v1/venues`
+  end to end on `t4-submission`:
+  1. **Server (`Vincent Lai, Claude`):** Extended `CreateVenueRequest`,
+     `VenueException`, `VenueService`, and `VenueController` to validate
+     sport-offering field consistency, verify `sportId` exists (`404
+     sport.not_found`) before saving, and persist `Venue` and `VenueSport`
+     atomically. Added unit tests in `VenueSubmissionServiceTest` and 16
+     integration tests in `CreateVenueSportIntegrationTest`, and updated
+     `docs/server/endpoints/create-venue.md` and
+     `docs/server/testing/create-venue.md`.
+  2. **Verification & Client (`Vincent Lai, Gemini`):** Verified the server
+     changes against Spotless, Checkstyle, PMD, and `spotbugs:check` (0 new
+     findings against `submissions/t4/reports/spotbugs-after.xml`), then added
+     optional sport offering parameters to `NaisaApi.create_venue`, CLI
+     `add-venue` (`--sport`, `--price`, `--indoor`/`--outdoor`,
+     `--lit`/`--no-lit`), GUI Tab 4 (`Add Missing Venue`), client unit tests in
+     `client/tests/test_store_and_scoring.py`, and client documentation.
+- **Prompts:**
+
+  > for addVenue, it seems like we don't include sportID in the parameters. Can
+  > you add that for me real quick and update corresponding documents?
+
+- **Token / quota usage:** Part of the Dec. 9 Google Antigravity session (raw
+  token counts are not exposed by the plan; confirm final weekly percentage
+  before tagging).
+
 ## Emily Wang
 
 I used Claude Code (model `claude-opus-5-5`, Claude Opus 5.5), Anthropic's
