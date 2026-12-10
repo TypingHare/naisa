@@ -5,7 +5,7 @@ For a new run, follow the
 [two-laptop demo](README.md#five-minute-mentor-demo). Cloud Run requires an
 existing key for each profile. Record the date, tester, revision, and result.
 
-<!-- Authors: Emily Wang, Claude Code -->
+<!-- Authors: Emily Wang, Claude Code, Vincent Lai, Gemini -->
 
 ## Submission branch preflight
 
@@ -21,6 +21,21 @@ cleanup (`cli.py` Git blob `b9000f0`).
   the same user name counted separately. Clients got different review IDs, and a
   third profile ran the mentor commands.
 - The live two-laptop rehearsal and the actual mentor drive are still pending.
+
+## Desktop GUI and client-owned workflow checks
+
+Use these steps before the mentor demo to verify the Pickup Squad Organizer
+desktop GUI (`python -m naisa_client gui`) and the optional sport offering on
+venue submission (`POST /v1/venues`).
+
+| #   | Action                                                                                                                                                                   | Expected outcome                                                                                                                           | Pass?   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| G1  | Launch `python -m naisa_client --profile demo-a gui` and `--profile demo-b gui`; set keys via **API Key...**; click **Health** in both windows                           | Both windows show `Service is up` and maintain separate local files (`workspace_demo-a.json` and `workspace_demo-b.json`)                 | Pending |
+| G2  | Tab 1 (**Squads & Roster**): create a squad, add players with lat/lon coordinates, save, close, and reopen the GUI                                                       | Saved squad, preferences, and player roster reload cleanly from `~/.naisa-client/workspace_<profile>.json`                                 | Pending |
+| G3  | Tab 2 (**Game Night Planner**): click **Find & Rank Venues**, then select a row and click **Inspect Details & Reviews**                                                  | Table shows `Score`, `$/Player`, `Max km`, `Spread`, live `Crowd`, and `Rating`; detail pane displays venue sports and recent reviews      | Pending |
+| G4  | Tab 2: set tight `Max km` or `Budget` so exact search returns no venues, keep **Auto-search alternatives** checked, and run **Find & Rank Venues**                       | Planner calls `GET /v1/venues/alternatives` and displays relaxed candidates annotated with `Alt: ...` tradeoffs                            | Pending |
+| G5  | Tab 2 → Tab 3 (**Games & Favorites**): click **Bookmark Favorite** and **Schedule Pickup Game**, then click **Copy Invite** and **Refresh Live Crowd**                   | Clipboard contains formatted invite with total and per-player split; favorites table updates with live crowd status and report counts      | Pending |
+| G6  | Tab 4 (**Compare & Add Venue**): click **Use Squad Midpoint** + **Compare**, then submit a venue with `Sport ID`, `$/Hour`, `Indoor`, and `Lighting`; report & review it | Comparison table populates; created venue appears in `show` / details with the sport offering; reports from `demo-a` and `demo-b` count 2 | Pending |
 
 ## Earlier Cloud Run checklist
 
