@@ -5,7 +5,7 @@ import { createInterface } from "node:readline/promises"
 import { Writable } from "node:stream"
 import { parseArgs } from "node:util"
 import { ApiError, crowdLevels, DEFAULT_BASE_URL, NaisaApi, normalizeServiceUrl } from "./lib/api"
-import { integer, number, parsePoint, profileName, text, venueIds } from "./lib/input"
+import { integer, number, parsePoint, profileName, sportOffering, text, venueIds } from "./lib/input"
 import { farthest, planCli } from "./lib/planner"
 import { preferences, type Identity, type Preference } from "./lib/workspace"
 
@@ -24,7 +24,10 @@ const options = {
   "max-km": { type: "string" },
   budget: { type: "string" },
   indoor: { type: "boolean" },
+  outdoor: { type: "boolean" },
   lit: { type: "boolean" },
+  "no-lit": { type: "boolean" },
+  price: { type: "string" },
   "max-crowd": { type: "string" },
   prefer: { type: "string" },
   top: { type: "string" },
@@ -53,8 +56,9 @@ const commandInfo = {
   report: { flags: ["sport"], usage: "VENUE_ID LEVEL [--sport ID]" },
   review: { flags: ["sport"], usage: "VENUE_ID RATING COMMENT [--sport ID]" },
   "add-venue": {
-    flags: ["name", "address", "at", "timezone"],
-    usage: "--name NAME --address ADDRESS --at LAT,LON [--timezone TIMEZONE]",
+    flags: ["name", "address", "at", "timezone", "sport", "price", "indoor", "outdoor", "lit", "no-lit"],
+    usage:
+      "--name NAME --address ADDRESS --at LAT,LON [--timezone TIMEZONE] [--sport ID --price USD (--indoor | --outdoor) [--lit | --no-lit]]",
   },
 }
 type Command = keyof typeof commandInfo
@@ -319,11 +323,20 @@ async function main() {
       return
     }
     case "add-venue": {
+      if (values.indoor && values.outdoor) throw new Error("Choose --indoor or --outdoor")
+      if (values.lit && values["no-lit"]) throw new Error("Choose --lit or --no-lit")
+      const offering = sportOffering({
+        sportId: sportId(),
+        hourlyPrice: values.price === undefined ? undefined : number(values.price, "hourly price", 0),
+        isIndoor: values.indoor ? true : values.outdoor ? false : undefined,
+        hasLighting: values.lit ? true : values["no-lit"] ? false : undefined,
+      })
       const result = await api.createVenue({
         name: text(values.name, "a venue name"),
         address: text(values.address, "an address"),
         timezone: values.timezone ?? "America/New_York",
         ...onePoint(values.at),
+        ...offering,
       })
       console.log(`Created venue ${result.id}`)
     }

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import type { SearchInput, VenueSearch } from "../lib/api"
+import { sportOffering } from "../lib/input"
 import { costPerPlayer, rank, tradeoff } from "../lib/planner"
 import { formatInvite, readWorkspace } from "../lib/workspace"
 
@@ -68,4 +69,23 @@ test("the browser reads prior workspace records and formats their saved cost spl
   expect(workspace.favorites[0].notes).toBe("")
   expect(formatInvite(workspace.games[0])).toContain("$45.00 total ($22.50 per player)")
   expect(() => readWorkspace('{"api_key":"unused"}')).toThrow()
+})
+
+test("sportOffering validates optional add-venue sport fields", () => {
+  expect(sportOffering({})).toEqual({})
+  expect(sportOffering({ sportId: 3, hourlyPrice: 20, isIndoor: false })).toEqual({
+    sportId: 3,
+    hourlyPrice: 20,
+    isIndoor: false,
+  })
+  expect(sportOffering({ sportId: 3, hourlyPrice: 0, isIndoor: true, hasLighting: true })).toEqual({
+    sportId: 3,
+    hourlyPrice: 0,
+    isIndoor: true,
+    hasLighting: true,
+  })
+  expect(() => sportOffering({ sportId: 3, hourlyPrice: 20 })).toThrow()
+  expect(() => sportOffering({ sportId: 3, isIndoor: true })).toThrow()
+  expect(() => sportOffering({ hourlyPrice: 20 })).toThrow()
+  expect(() => sportOffering({ hasLighting: true })).toThrow()
 })

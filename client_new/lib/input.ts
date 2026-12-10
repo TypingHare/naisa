@@ -41,3 +41,24 @@ export const profileName = (value: string) => {
     throw new Error("Use 1 to 64 letters, digits, hyphens, or underscores for the profile name")
   return value
 }
+
+export type SportOfferingInput = {
+  sportId?: number
+  hourlyPrice?: number
+  isIndoor?: boolean
+  hasLighting?: boolean
+}
+
+export function sportOffering(input: SportOfferingInput): SportOfferingInput {
+  const { sportId, hourlyPrice, isIndoor, hasLighting } = input
+  if (sportId === undefined) {
+    if (hourlyPrice !== undefined || isIndoor !== undefined || hasLighting !== undefined)
+      throw new Error("Enter a sport ID when setting hourly price, indoor/outdoor, or lighting")
+    return {}
+  }
+  if (hourlyPrice === undefined || isIndoor === undefined)
+    throw new Error("Enter both hourly price and indoor/outdoor when setting a sport ID")
+  return hasLighting === undefined
+    ? { sportId, hourlyPrice, isIndoor }
+    : { sportId, hourlyPrice, isIndoor, hasLighting }
+}

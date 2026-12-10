@@ -32,7 +32,15 @@ export type Alternative = {
   budget?: number
 }
 
-export type VenueInput = Coordinates & { name: string; address: string; timezone: string }
+export type VenueInput = Coordinates & {
+  name: string
+  address: string
+  timezone: string
+  sportId?: number
+  hourlyPrice?: number
+  isIndoor?: boolean
+  hasLighting?: boolean
+}
 
 export type Venue = VenueInput & {
   venueId: number

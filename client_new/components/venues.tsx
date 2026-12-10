@@ -3,10 +3,10 @@
 import { useState, type FormEvent } from "react"
 import { Button, Checkbox, FormControlLabel, Typography } from "@mui/material"
 import { type Comparison } from "../lib/api"
-import { integer, parsePoint, point, text, venueIds } from "../lib/input"
+import { integer, number, parsePoint, point, sportOffering, text, venueIds } from "../lib/input"
 import { dollars, midpoint, type Squad } from "../lib/workspace"
 import type { Actions } from "./client"
-import { crowdLabel, DataTable, Empty, Field, Panel, yesNo } from "./ui"
+import { crowdLabel, DataTable, Empty, Field, Panel, SelectField, yesNo } from "./ui"
 
 export function Venues({ actions, squad }: { actions: Actions; squad?: Squad }) {
   const [origin, setOrigin] = useState("40.8075,-73.9626")
@@ -36,11 +36,22 @@ export function Venues({ actions, squad }: { actions: Actions; squad?: Squad }) 
     const form = new FormData(event.currentTarget)
     actions.run(async () => {
       const name = text(form.get("name"), "a venue name")
+      const sportRaw = String(form.get("sportId") ?? "").trim()
+      const priceRaw = String(form.get("hourlyPrice") ?? "").trim()
+      const indoorRaw = String(form.get("isIndoor") ?? "unset")
+      const lightingRaw = String(form.get("hasLighting") ?? "unset")
+      const offering = sportOffering({
+        sportId: sportRaw ? integer(sportRaw, "sport ID") : undefined,
+        hourlyPrice: priceRaw ? number(priceRaw, "hourly price", 0) : undefined,
+        isIndoor: indoorRaw === "unset" ? undefined : indoorRaw === "true",
+        hasLighting: lightingRaw === "unset" ? undefined : lightingRaw === "true",
+      })
       const { id } = await actions.api.createVenue({
         name,
         address: text(form.get("address"), "an address"),
         timezone: text(form.get("timezone"), "a time zone"),
         ...point(form.get("latitude"), form.get("longitude")),
+        ...offering,
       })
       setCreated(id)
       if (form.has("bookmark"))
@@ -182,6 +193,41 @@ export function Venues({ actions, squad }: { actions: Actions; squad?: Squad }) 
               defaultValue="America/New_York"
               required
               slotProps={{ htmlInput: { maxLength: 32 } }}
+            />
+            <Field
+              name="sportId"
+              label="Sport ID (optional)"
+              type="number"
+              helperText="Add an initial sport offering"
+              slotProps={{ htmlInput: { min: 1 } }}
+            />
+            <Field
+              name="hourlyPrice"
+              label="Hourly price ($)"
+              type="number"
+              helperText="Required with Sport ID"
+              slotProps={{ htmlInput: { min: 0, step: "0.01" } }}
+            />
+            <SelectField
+              name="isIndoor"
+              label="Indoor / outdoor"
+              defaultValue="unset"
+              helperText="Required with Sport ID"
+              options={[
+                ["unset", "Not set"],
+                ["true", "Indoor"],
+                ["false", "Outdoor"],
+              ]}
+            />
+            <SelectField
+              name="hasLighting"
+              label="Lighting (optional)"
+              defaultValue="unset"
+              options={[
+                ["unset", "Unknown"],
+                ["true", "Yes"],
+                ["false", "No"],
+              ]}
             />
           </div>
           <div className="form-footer">
